@@ -136,9 +136,9 @@ Documentos relacionados: [ARCHITECTURE.md](./ARCHITECTURE.md), [COMMANDS.md](./C
 | | |
 |--|--|
 | **ID** | `shelf-of-shame` |
-| **Objetivo** | Empujar a sacar a mesa los owned sin partidas (más antiguos primero). |
-| **Cómo** | Lista owned sin plays; orden por antigüedad en colección. |
-| **Deps** | Colección + partidas. |
+| **Objetivo** | Ver el tamaño del shelf, el polvo acumulado y herramientas para bajarlo. |
+| **Cómo** | Stats (tamaño, % owned, días medios y acumulados), Gathering Dust por Date Added de BGG, recién rescatados, victorias rápidas, want to play, for trade y sugerencia unplayed. Si falta Date Added, usa last modified y lo marca como aproximado. |
+| **Deps** | Colección + partidas. Date Added se scrapea en el sync de colección. |
 | **Personal / Profile** | Ambos. |
 
 ---

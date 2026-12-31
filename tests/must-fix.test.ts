@@ -144,6 +144,7 @@ describe("full sync removes rows BGG no longer returns", () => {
 
     await syncCollection(storage, client as never, "soleda", {
       incremental: false,
+      fetchDates: async () => [],
     });
 
     expect(storage.collection.getCollectionEntryByBggId(storage.db, 100)?.name).toBe(
@@ -169,6 +170,7 @@ describe("full sync removes rows BGG no longer returns", () => {
 
     await syncCollection(storage, client as never, "soleda", {
       incremental: true,
+      fetchDates: async () => [],
     });
 
     expect(
@@ -190,6 +192,7 @@ describe("full sync removes rows BGG no longer returns", () => {
     await expect(
       syncCollection(storage, client as never, "soleda", {
         incremental: false,
+        fetchDates: async () => [],
       }),
     ).rejects.toThrow(/colección vacía/i);
 
@@ -301,6 +304,10 @@ describe("UI and cron sync drop BGG deletions", () => {
     vi.stubEnv("BGG_TOKEN", "token");
     vi.stubEnv("BGG_USERNAME", "soleda");
     vi.resetModules();
+
+    vi.doMock("../src/bgg/collection-dates.js", () => ({
+      fetchCollectionDateAdded: async () => [],
+    }));
 
     vi.doMock("../src/bgg/client.js", () => ({
       createBggClient: () => ({

@@ -19,6 +19,8 @@ export interface WhatToPlayParams {
   count?: number;
   /** Stable-ish reshuffle seed (e.g. timestamp). */
   seed?: number;
+  /** Restrict to owned games with no recorded plays. */
+  unplayedOnly?: boolean;
 }
 
 export interface WhatToPlaySuggestion {
@@ -108,6 +110,12 @@ export function queryWhatToPlay(
 
   if (ownedOnly) {
     conditions.push("ce.own = 1");
+  }
+  if (params.unplayedOnly === true) {
+    conditions.push("ce.num_plays = 0");
+    conditions.push(
+      "NOT EXISTS (SELECT 1 FROM plays p WHERE p.bgg_id = ce.bgg_id)",
+    );
   }
   if (params.includeExpansions !== true) {
     conditions.push("ce.subtype != 'boardgameexpansion'");

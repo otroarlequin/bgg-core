@@ -136,7 +136,8 @@ npm run dev:profile:all  # Profile :3002 + Vite → /profile`}</CodeBlock>
             },
             {
               name: "npm run sync:collection",
-              detail: "CLI; sync completa. --incremental para solo cambios. Username DB→env.",
+              detail:
+                "CLI; sync completa. --incremental para solo cambios. Tras el XML lee Date Added público de BGG.",
             },
             {
               name: "npm run sync:plays",

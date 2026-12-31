@@ -22,6 +22,7 @@ import {
 } from "./summary.js";
 import {
   queryShelfOfShame,
+  queryShelfOfShamePanel,
   type ShelfOfShameParams,
 } from "./shelf-of-shame.js";
 import {
@@ -51,6 +52,9 @@ export interface QueryService {
   queryShelfOfShame(
     params?: ShelfOfShameParams,
   ): ReturnType<typeof queryShelfOfShame>;
+  queryShelfOfShamePanel(
+    params?: ShelfOfShameParams,
+  ): ReturnType<typeof queryShelfOfShamePanel>;
   queryWhatToPlay(params: WhatToPlayParams): ReturnType<typeof queryWhatToPlay>;
   queryPlayCalendar(
     params?: PlayCalendarParams,
@@ -71,6 +75,7 @@ export function createQueryService(db: Db): QueryService {
     queryGamesPlayedInPeriod: (params) => queryGamesPlayedInPeriod(db, params),
     queryDashboardSummary: () => queryDashboardSummary(db),
     queryShelfOfShame: (params) => queryShelfOfShame(db, params),
+    queryShelfOfShamePanel: (params) => queryShelfOfShamePanel(db, params),
     queryWhatToPlay: (params) => queryWhatToPlay(db, params),
     queryPlayCalendar: (params) => queryPlayCalendar(db, params),
     queryPlaysOnDate: (date) => queryPlaysOnDate(db, date),
@@ -91,14 +96,19 @@ export type {
 };
 export { queryCollection, queryCollectionFacets, queryGamesPlayedInPeriod, queryPlays, queryPlayStats, queryPlayFacets };
 export { queryDashboardSummary, queryCollectionSummary, queryTopPlayedGames };
-export { queryShelfOfShame } from "./shelf-of-shame.js";
+export { queryShelfOfShame, queryShelfOfShamePanel } from "./shelf-of-shame.js";
 export { queryWhatToPlay } from "./what-to-play.js";
 export { queryPlayCalendar, queryPlaysOnDate } from "./play-calendar.js";
 export { querySmartWishlist } from "./smart-wishlist.js";
 export { queryInsightsGames } from "./insights-games.js";
 export { queryInsightsPlays } from "./insights-plays.js";
 export type { DashboardSummary, CollectionSummary, PlaysSummary, TopGameSummary } from "./summary.js";
-export type { ShelfOfShameItem } from "./shelf-of-shame.js";
+export type {
+  ShelfOfShameItem,
+  ShelfOfShamePanel,
+  ShelfOfShameStats,
+  ShelfRescuedItem,
+} from "./shelf-of-shame.js";
 export type { WhatToPlaySuggestion, WhatToPlayResult } from "./what-to-play.js";
 export type {
   PlayCalendarResult,

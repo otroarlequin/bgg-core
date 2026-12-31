@@ -364,6 +364,8 @@ export interface GameCompareOutput {
   maxSlots?: number;
 }
 
+export type ShelfDateSource = "date_added" | "last_modified" | null;
+
 export interface ShelfOfShameItem {
   bggId: number;
   name: string;
@@ -372,9 +374,52 @@ export interface ShelfOfShameItem {
   thumbnailUrl: string | null;
   imageUrl: string | null;
   lastModified: string | null;
+  dateAdded: string | null;
+  shelfDate: string | null;
+  dateSource: ShelfDateSource;
+  daysOnShelf: number | null;
   numPlays: number;
   personalRating: number | null;
   weight: number | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playingTime: number | null;
+  wantToPlay: boolean;
+  forTrade: boolean;
+}
+
+export interface ShelfOfShameStats {
+  size: number;
+  ownedCount: number;
+  ownedPercent: number | null;
+  avgDays: number | null;
+  totalDays: number;
+  datedCount: number;
+  approximateCount: number;
+}
+
+export interface ShelfRescuedItem {
+  bggId: number;
+  name: string;
+  subtype: string;
+  thumbnailUrl: string | null;
+  imageUrl: string | null;
+  firstPlayDate: string;
+  dateAdded: string | null;
+  shelfDate: string | null;
+  dateSource: ShelfDateSource;
+  daysWaited: number | null;
+}
+
+export interface ShelfOfShameResult {
+  total: number;
+  items: ShelfOfShameItem[];
+  stats: ShelfOfShameStats;
+  gatheringDust: ShelfOfShameItem[];
+  rescued: ShelfRescuedItem[];
+  quickWins: ShelfOfShameItem[];
+  wantToPlay: ShelfOfShameItem[];
+  forTrade: ShelfOfShameItem[];
 }
 
 export interface WhatToPlaySuggestion {

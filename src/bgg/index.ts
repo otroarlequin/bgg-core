@@ -25,3 +25,10 @@ export {
   type MarketListing,
   type MarketThingResult,
 } from "./marketplace.js";
+export {
+  fetchCollectionDateAdded,
+  parseCollectionDateAddedHtml,
+  parseCollectionPager,
+  parseCollectionPagerTotal,
+  type CollectionDateAddedRow,
+} from "./collection-dates.js";

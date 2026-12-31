@@ -24,6 +24,9 @@ async function main(): Promise<void> {
   console.log(
     `Listo: ${result.count} entradas (${result.incremental ? "incremental" : "completa"}).`,
   );
+  if (result.dateAddedUpdated > 0) {
+    console.log(`Date Added: ${result.dateAddedUpdated} filas actualizadas.`);
+  }
   console.log("Ejecuta npm run sync:things para enriquecer metadatos de juegos.");
 }
 

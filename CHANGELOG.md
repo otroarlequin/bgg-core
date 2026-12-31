@@ -39,9 +39,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Historial de estado de colección (`collection_status_events`) con baseline y diffs en sync.
 - Caché de ranks del browse BGG (top 100) para Insights.
 - Script `npm run fly:cost` para estimar coste de máquinas Fly.
+- **Shelf of shame:** stats (tamaño, % owned, días medios y acumulados), Gathering Dust por Date Added de BGG, recién rescatados, victorias rápidas, want to play, for trade y sugerencia unplayed. Columna `collection_entries.date_added`; el sync de colección lee `postdate` de las páginas públicas de BGG. Si falta Date Added, usa last modified y lo marca como aproximado.
 
 ### Changed
-- Sync BGG de UI, cron Fly y `db:push`: **completa por defecto**. En CLI, `--incremental` pide solo cambios.
+- Sync BGG de UI, cron Fly y `db:push`: **completa por defecto**. En CLI, `--incremental` pide solo cambios. Tras el XML de colección se scrapea Date Added; si BGG no responde, el sync XML sigue.
 - **UI:** cabeceras con icono, filtros agrupados y cards más legibles en Resumen, Colección, Partidas, Comandos, Configuración y actividades (incluido el layout de filtros de Shelf of shame).
 - Duelo: el par pendiente se persiste en SQLite si se pierde la RAM del proceso.
 - Fly `bgg-core`: `auto_stop_machines = 'suspend'` (sigue `min_machines_running = 0`) para cold starts más rápidos desde el móvil.
@@ -50,7 +51,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Hub **Actividades:** agrupado (Mesa / Wishlist / Descubrir / Analizar) y tiles/iconos más legibles.
 - **Resumen:** paneles densos de métricas en lugar de StatCards enormes.
 - **Qué jugar esta noche:** filtros se colapsan tras sugerir; botones de acción siempre visibles.
-- **Shelf of shame:** filtros clásicos, grid de portadas; copy claro de que «En colección desde» es `last_modified` de BGG, no fecha de compra.
+- **Shelf of shame:** deja el grid de miniaturas; la lista muestra nombre, fecha, días, peso, jugadores y tiempo. Gathering Dust ordena por Date Added, no por `last_modified`.
 - **Validador de compras:** layout 50/50 ficha/atributos, descripción con tope de altura y scroll; filtros de overlap dentro del bloque Overlap.
 - Pestaña **Comandos** oculta en deploys Fly (`*.fly.dev` / `*.fly.io`) y en modo Profile.
 

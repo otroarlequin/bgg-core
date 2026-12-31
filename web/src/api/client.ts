@@ -13,7 +13,7 @@ import type {
   GameCompareOutput,
   MatchFacet,
   PurchaseDecision,
-  ShelfOfShameItem,
+  ShelfOfShameResult,
   WhatToPlaySuggestion,
   PlayCalendarResult,
   PlayCalendarDayPlay,
@@ -222,7 +222,7 @@ export function fetchShelfOfShame(params: {
   categories?: string[];
   mechanics?: string[];
   languageDependence?: string;
-} = {}): Promise<{ total: number; items: ShelfOfShameItem[] }> {
+} = {}): Promise<ShelfOfShameResult> {
   return fetchJson(`/api/activities/shelf-of-shame${toQuery(params)}`);
 }
 
@@ -237,6 +237,7 @@ export function postWhatToPlay(body: {
   languageDependence?: string;
   count?: number;
   seed?: number;
+  unplayedOnly?: boolean;
 }): Promise<{
   total: number;
   poolTotal: number;

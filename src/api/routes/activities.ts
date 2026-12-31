@@ -89,16 +89,28 @@ activitiesRoutes.get("/shelf-of-shame", (c) => {
   const categories = (c.req.queries("categories") ?? []).filter(Boolean);
   const mechanics = (c.req.queries("mechanics") ?? []).filter(Boolean);
   const ctx = getActivityContext();
-  const items = ctx.queries.queryShelfOfShame({
+  const panel = ctx.queries.queryShelfOfShamePanel({
     includeExpansions,
-    limit: Number.isFinite(limit) ? limit : undefined,
     players: Number.isFinite(players) ? players : undefined,
     maxWeight: Number.isFinite(maxWeight) ? maxWeight : undefined,
     languageDependence,
     categories: categories.length ? categories : undefined,
     mechanics: mechanics.length ? mechanics : undefined,
   });
-  return c.json({ total: items.length, items });
+  const items =
+    Number.isFinite(limit) && (limit as number) > 0
+      ? panel.items.slice(0, Math.min(Math.floor(limit as number), 500))
+      : panel.items;
+  return c.json({
+    total: panel.items.length,
+    items,
+    stats: panel.stats,
+    gatheringDust: panel.gatheringDust,
+    rescued: panel.rescued,
+    quickWins: panel.quickWins,
+    wantToPlay: panel.wantToPlay,
+    forTrade: panel.forTrade,
+  });
 });
 
 activitiesRoutes.post("/what-to-play", async (c) => {
@@ -113,6 +125,7 @@ activitiesRoutes.post("/what-to-play", async (c) => {
     languageDependence?: string;
     count?: number;
     seed?: number;
+    unplayedOnly?: boolean;
   };
   const players = Number(body.players);
   const maxTimeMinutes = Number(body.maxTimeMinutes);
@@ -144,6 +157,7 @@ activitiesRoutes.post("/what-to-play", async (c) => {
     languageDependence: body.languageDependence?.trim() || undefined,
     count: body.count,
     seed: body.seed,
+    unplayedOnly: body.unplayedOnly === true,
   });
   return c.json({
     total: result.suggestions.length,

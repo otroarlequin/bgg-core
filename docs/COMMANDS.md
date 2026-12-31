@@ -43,7 +43,7 @@ El **username** efectivo es el guardado en Configuración (tabla `app_settings`)
 | UI | **Configuración** (engranaje) → **Sincronizar con BGG** + username editable |
 | API settings | `GET` / `PUT /api/settings` (`confirmReplace` si cambia el usuario con datos) |
 | API sync | `POST /api/sync` con body opcional `{ "collection": true, "plays": true }` |
-| CLI colección | `npm run sync:collection` (completa; `--incremental` solo cambios) |
+| CLI colección | `npm run sync:collection` (completa; `--incremental` solo cambios). Tras el XML, lee Date Added (`postdate`) de las páginas públicas de colección y lo guarda en `date_added`. Si BGG no responde, el sync XML sigue y el shelf usa last modified como aproximación. |
 | CLI partidas | `npm run sync:plays` (completa; `--incremental` solo cambios) |
 | CLI metadatos | `npm run sync:things` (`--force` para re-sync; no está en el botón) |
 | Cron Fly (diario) | `POST /api/cron/bgg-sync` con `CRON_SECRET`; colección + partidas completa (quita bajas en BGG), máx. 1 vez cada 20 h (`?force=1` lo salta) |

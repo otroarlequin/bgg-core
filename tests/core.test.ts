@@ -35,6 +35,86 @@ function seedPlays(
   storage.plays.upsertPlays(storage.db, items);
 }
 
+describe("parseCollectionDateAddedHtml", () => {
+  it("reads coll_id and postdate from public collection HTML", async () => {
+    const { parseCollectionDateAddedHtml, parseCollectionPager } = await import(
+      "../src/bgg/collection-dates.js"
+    );
+    const html = `
+      <div>1 to 2 of 2</div>
+      <table>
+        <tr id="row_38343225">
+          <td>
+            <table><tr><td>nested</td></tr></table>
+            <a href="/boardgame/154633/clue" class="primary">Clue</a>
+          </td>
+          <td class="collection_lastmodified" align="center">2025-02-18</td>
+          <td class="collection_postdate" align="center">2016-11-19</td>
+        </tr>
+        <tr id="row_99">
+          <td class="collection_postdate">2017-03-08</td>
+        </tr>
+      </table>
+    `;
+    expect(parseCollectionDateAddedHtml(html)).toEqual([
+      { collId: 38343225, dateAdded: "2016-11-19" },
+      { collId: 99, dateAdded: "2017-03-08" },
+    ]);
+    expect(parseCollectionPager(html)).toEqual({ start: 1, end: 2, total: 2 });
+  });
+});
+
+describe("syncCollection Date Added", () => {
+  it("stores scraped postdate and does not let a later XML upsert wipe it", async () => {
+    const { syncCollection } = await import("../src/sync/sync-collection.js");
+    const { storage } = createTestContext();
+    const client = {
+      getCollection: async (params: Record<string, unknown>) => {
+        if (params.subtype === "boardgameexpansion") {
+          return { items: { item: [] } };
+        }
+        return {
+          items: {
+            item: [
+              {
+                collid: 38343225,
+                objectid: 154633,
+                subtype: "boardgame",
+                name: [{ sortindex: 1, "#text": "Clue" }],
+                yearpublished: 1949,
+                status: {
+                  own: 1,
+                  lastmodified: "2025-02-18 12:00:00",
+                },
+                numplays: 0,
+              },
+            ],
+          },
+        };
+      },
+    };
+
+    const first = await syncCollection(storage, client as never, "soleda", {
+      incremental: false,
+      fetchDates: async () => [
+        { collId: 38343225, dateAdded: "2016-11-19" },
+      ],
+    });
+    expect(first.dateAddedUpdated).toBe(1);
+    expect(
+      storage.collection.getCollectionEntryByBggId(storage.db, 154633)?.dateAdded,
+    ).toBe("2016-11-19");
+
+    await syncCollection(storage, client as never, "soleda", {
+      incremental: false,
+      fetchDates: async () => [],
+    });
+    expect(
+      storage.collection.getCollectionEntryByBggId(storage.db, 154633)?.dateAdded,
+    ).toBe("2016-11-19");
+  });
+});
+
 describe("decodeHtmlEntities", () => {
   it("decodes numeric and named HTML entities", async () => {
     const { decodeHtmlEntities } = await import("../src/utils/html-entities.js");
@@ -1149,6 +1229,432 @@ describe("shelf of shame / what-to-play / calendar", () => {
 
     const shame = queries.queryShelfOfShame();
     expect(shame.map((g) => g.bggId)).toEqual([2, 1]);
+  });
+
+  it("orders the shelf by Date Added and falls back to last modified", () => {
+    const { storage, queries } = createTestContext();
+    const now = new Date().toISOString();
+
+    seedCollection(storage, [
+      {
+        collId: 1,
+        bggId: 1,
+        subtype: "boardgame",
+        name: "Edited Recently",
+        yearPublished: 2016,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2025-02-18",
+        dateAdded: "2016-11-19",
+        syncedAt: now,
+      },
+      {
+        collId: 2,
+        bggId: 2,
+        subtype: "boardgame",
+        name: "Added Later",
+        yearPublished: 2020,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2020-01-01",
+        dateAdded: "2020-06-10",
+        syncedAt: now,
+      },
+      {
+        collId: 3,
+        bggId: 3,
+        subtype: "boardgame",
+        name: "Approx Only",
+        yearPublished: 2018,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2019-03-01",
+        syncedAt: now,
+      },
+    ]);
+
+    const shame = queries.queryShelfOfShame();
+    expect(shame.map((g) => g.bggId)).toEqual([1, 3, 2]);
+    expect(shame[0]?.dateSource).toBe("date_added");
+    expect(shame[0]?.shelfDate).toBe("2016-11-19");
+    expect(shame[1]?.dateSource).toBe("last_modified");
+  });
+
+  it("keeps Date Added when XML upsert sends a null date", () => {
+    const { storage } = createTestContext();
+    const now = new Date().toISOString();
+    storage.collection.upsertCollectionEntry(storage.db, {
+      collId: 38343225,
+      bggId: 154633,
+      subtype: "boardgame",
+      name: "Clue",
+      yearPublished: 1949,
+      imageUrl: null,
+      thumbnailUrl: null,
+      own: true,
+      prevOwned: false,
+      forTrade: false,
+      want: false,
+      wantToPlay: false,
+      wantToBuy: false,
+      wishlist: false,
+      preordered: false,
+      hasParts: false,
+      wantParts: false,
+      personalRating: null,
+      comment: null,
+      wishlistPriority: null,
+      numPlays: 0,
+      bggRating: null,
+      bggRank: null,
+      lastModified: "2016-11-19",
+      dateAdded: "2016-11-19",
+      syncedAt: now,
+    });
+    storage.collection.upsertCollectionEntry(storage.db, {
+      collId: 38343225,
+      bggId: 154633,
+      subtype: "boardgame",
+      name: "Clue",
+      yearPublished: 1949,
+      imageUrl: null,
+      thumbnailUrl: null,
+      own: true,
+      prevOwned: false,
+      forTrade: false,
+      want: false,
+      wantToPlay: false,
+      wantToBuy: false,
+      wishlist: false,
+      preordered: false,
+      hasParts: false,
+      wantParts: false,
+      personalRating: null,
+      comment: null,
+      wishlistPriority: null,
+      numPlays: 0,
+      bggRating: null,
+      bggRank: null,
+      lastModified: "2025-02-18",
+      dateAdded: null,
+      syncedAt: now,
+    });
+
+    expect(
+      storage.collection.getCollectionEntryByBggId(storage.db, 154633)?.dateAdded,
+    ).toBe("2016-11-19");
+  });
+
+  it("builds shelf stats, rescued games and action buckets", () => {
+    const { storage, queries } = createTestContext();
+    const now = new Date().toISOString();
+
+    seedCollection(storage, [
+      {
+        collId: 1,
+        bggId: 1,
+        subtype: "boardgame",
+        name: "Quick Dust",
+        yearPublished: 2016,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: true,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2025-01-01",
+        dateAdded: "2016-11-19",
+        syncedAt: now,
+      },
+      {
+        collId: 2,
+        bggId: 2,
+        subtype: "boardgame",
+        name: "Trade Bait",
+        yearPublished: 2019,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: true,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2024-01-01",
+        dateAdded: "2019-10-08",
+        syncedAt: now,
+      },
+      {
+        collId: 3,
+        bggId: 3,
+        subtype: "boardgame",
+        name: "Rescued",
+        yearPublished: 2018,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: 8,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 1,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2026-11-01",
+        dateAdded: "2018-04-29",
+        syncedAt: now,
+      },
+    ]);
+
+    storage.games.upsertGame(storage.db, {
+      bggId: 1,
+      name: "Quick Dust",
+      yearPublished: 2016,
+      minPlayers: 2,
+      maxPlayers: 4,
+      playingTime: 30,
+      minPlayTime: 20,
+      maxPlayTime: 30,
+      weight: 1.8,
+      imageUrl: null,
+      thumbnailUrl: null,
+      description: null,
+      designers: [],
+      artists: [],
+      publishers: [],
+      mechanics: [],
+      categories: [],
+      languageDependence: null,
+      bggRating: 7,
+      bggRank: null,
+      thingSyncedAt: now,
+    });
+    storage.games.upsertGame(storage.db, {
+      bggId: 2,
+      name: "Trade Bait",
+      yearPublished: 2019,
+      minPlayers: 2,
+      maxPlayers: 5,
+      playingTime: 90,
+      minPlayTime: 60,
+      maxPlayTime: 90,
+      weight: 3.1,
+      imageUrl: null,
+      thumbnailUrl: null,
+      description: null,
+      designers: [],
+      artists: [],
+      publishers: [],
+      mechanics: [],
+      categories: [],
+      languageDependence: null,
+      bggRating: 7,
+      bggRank: null,
+      thingSyncedAt: now,
+    });
+
+    seedPlays(storage, [
+      {
+        play: {
+          playId: 1,
+          bggId: 3,
+          gameName: "Rescued",
+          date: "2026-11-01",
+          quantity: 1,
+          length: 40,
+          location: "",
+          incomplete: false,
+          nowinstats: false,
+          comments: null,
+          syncedAt: now,
+        },
+        players: [],
+      },
+    ]);
+
+    const panel = queries.queryShelfOfShamePanel();
+    expect(panel.stats.size).toBe(2);
+    expect(panel.stats.ownedCount).toBe(3);
+    expect(panel.gatheringDust[0]?.bggId).toBe(1);
+    expect(panel.quickWins.map((g) => g.bggId)).toEqual([1]);
+    expect(panel.wantToPlay.map((g) => g.bggId)).toEqual([1]);
+    expect(panel.forTrade.map((g) => g.bggId)).toEqual([2]);
+    expect(panel.rescued[0]?.bggId).toBe(3);
+    expect(panel.rescued[0]?.daysWaited).toBeGreaterThan(3000);
+  });
+
+  it("suggests only unplayed games when asked", () => {
+    const { storage, queries } = createTestContext();
+    const now = new Date().toISOString();
+
+    seedCollection(storage, [
+      {
+        collId: 1,
+        bggId: 10,
+        subtype: "boardgame",
+        name: "Unplayed Fit",
+        yearPublished: 2020,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: null,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 0,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2020-01-01",
+        syncedAt: now,
+      },
+      {
+        collId: 2,
+        bggId: 20,
+        subtype: "boardgame",
+        name: "Already Played",
+        yearPublished: 2020,
+        imageUrl: null,
+        thumbnailUrl: null,
+        own: true,
+        prevOwned: false,
+        forTrade: false,
+        want: false,
+        wantToPlay: false,
+        wantToBuy: false,
+        wishlist: false,
+        preordered: false,
+        hasParts: false,
+        wantParts: false,
+        personalRating: 8,
+        comment: null,
+        wishlistPriority: null,
+        numPlays: 4,
+        bggRating: null,
+        bggRank: null,
+        lastModified: "2020-01-01",
+        syncedAt: now,
+      },
+    ]);
+
+    for (const bggId of [10, 20]) {
+      storage.games.upsertGame(storage.db, {
+        bggId,
+        name: bggId === 10 ? "Unplayed Fit" : "Already Played",
+        yearPublished: 2020,
+        minPlayers: 2,
+        maxPlayers: 4,
+        playingTime: 45,
+        minPlayTime: 30,
+        maxPlayTime: 60,
+        weight: 2,
+        imageUrl: null,
+        thumbnailUrl: null,
+        description: null,
+        designers: [],
+        artists: [],
+        publishers: [],
+        mechanics: [],
+        categories: [],
+        languageDependence: null,
+        bggRating: 7.5,
+        bggRank: null,
+        thingSyncedAt: now,
+      });
+    }
+
+    const suggestions = queries.queryWhatToPlay({
+      players: 2,
+      maxTimeMinutes: 90,
+      unplayedOnly: true,
+      seed: 1,
+    });
+    expect(suggestions.suggestions.map((s) => s.bggId)).toEqual([10]);
   });
 
   it("suggests games that fit players and time", () => {

@@ -199,6 +199,7 @@ describe("syncCollection placeholder heal", () => {
 
     const result = await syncCollection(storage, client as never, "soleda", {
       incremental: true,
+      fetchDates: async () => [],
     });
 
     expect(result.incremental).toBe(false);
@@ -226,6 +227,7 @@ describe("syncCollection placeholder heal", () => {
 
     const result = await syncCollection(storage, client as never, "soleda", {
       incremental: true,
+      fetchDates: async () => [],
     });
 
     expect(result.incremental).toBe(true);

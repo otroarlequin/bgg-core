@@ -54,7 +54,7 @@ const activityGroups: Array<{ title: string; items: ActivityTile[] }> = [
       {
         id: "shelf-of-shame",
         title: "Shelf of shame",
-        description: "Owned sin partidas, los más antiguos primero.",
+        description: "Tamaño, polvo acumulado y herramientas para bajarlo.",
         Icon: ShameIcon,
       },
       {
