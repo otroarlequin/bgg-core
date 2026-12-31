@@ -9,8 +9,10 @@ import {
   queryGamesPlayedInPeriod,
   queryPlays,
   queryPlayStats,
+  queryPlayFacets,
   type QueryGamesPlayedInPeriodParams,
   type QueryPlaysParams,
+  type PlayFacets,
 } from "./plays.js";
 import {
   queryDashboardSummary,
@@ -41,6 +43,7 @@ export interface QueryService {
   queryCollectionFacets(params?: QueryCollectionParams): CollectionFacets;
   queryPlays(params?: QueryPlaysParams): ReturnType<typeof queryPlays>;
   queryPlayStats(params?: QueryPlaysParams): ReturnType<typeof queryPlayStats>;
+  queryPlayFacets(params?: QueryPlaysParams): PlayFacets;
   queryGamesPlayedInPeriod(
     params: QueryGamesPlayedInPeriodParams,
   ): ReturnType<typeof queryGamesPlayedInPeriod>;
@@ -64,6 +67,7 @@ export function createQueryService(db: Db): QueryService {
     queryCollectionFacets: (params) => queryCollectionFacets(db, params),
     queryPlays: (params) => queryPlays(db, params),
     queryPlayStats: (params) => queryPlayStats(db, params),
+    queryPlayFacets: (params) => queryPlayFacets(db, params),
     queryGamesPlayedInPeriod: (params) => queryGamesPlayedInPeriod(db, params),
     queryDashboardSummary: () => queryDashboardSummary(db),
     queryShelfOfShame: (params) => queryShelfOfShame(db, params),
@@ -78,18 +82,21 @@ export type {
   QueryCollectionParams,
   QueryGamesPlayedInPeriodParams,
   QueryPlaysParams,
+  PlayFacets,
   CollectionFacets,
   ShelfOfShameParams,
   WhatToPlayParams,
   PlayCalendarParams,
   SmartWishlistParams,
 };
-export { queryCollection, queryCollectionFacets, queryGamesPlayedInPeriod, queryPlays, queryPlayStats };
+export { queryCollection, queryCollectionFacets, queryGamesPlayedInPeriod, queryPlays, queryPlayStats, queryPlayFacets };
 export { queryDashboardSummary, queryCollectionSummary, queryTopPlayedGames };
 export { queryShelfOfShame } from "./shelf-of-shame.js";
 export { queryWhatToPlay } from "./what-to-play.js";
 export { queryPlayCalendar, queryPlaysOnDate } from "./play-calendar.js";
 export { querySmartWishlist } from "./smart-wishlist.js";
+export { queryInsightsGames } from "./insights-games.js";
+export { queryInsightsPlays } from "./insights-plays.js";
 export type { DashboardSummary, CollectionSummary, PlaysSummary, TopGameSummary } from "./summary.js";
 export type { ShelfOfShameItem } from "./shelf-of-shame.js";
 export type { WhatToPlaySuggestion, WhatToPlayResult } from "./what-to-play.js";

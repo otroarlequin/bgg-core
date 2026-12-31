@@ -9,12 +9,12 @@ export function upsertCollectionEntry(db: Db, entry: CollectionEntry): void {
       coll_id, bgg_id, subtype, name, year_published, image_url, thumbnail_url,
       own, prev_owned, for_trade, want, want_to_play, want_to_buy, wishlist,
       preordered, has_parts, want_parts, personal_rating, comment,
-      wishlist_priority, num_plays, bgg_rating, bgg_rank, last_modified, synced_at
+      wishlist_priority, num_plays, bgg_rating, bgg_rank, last_modified, date_added, synced_at
     ) VALUES (
       @collId, @bggId, @subtype, @itemName, @yearPublished, @imageUrl, @thumbnailUrl,
       @own, @prevOwned, @forTrade, @want, @wantToPlay, @wantToBuy, @wishlist,
       @preordered, @hasParts, @wantParts, @personalRating, @comment,
-      @wishlistPriority, @numPlays, @bggRating, @bggRank, @lastModified, @syncedAt
+      @wishlistPriority, @numPlays, @bggRating, @bggRank, @lastModified, @dateAdded, @syncedAt
     )
     ON CONFLICT(coll_id) DO UPDATE SET
       bgg_id = excluded.bgg_id,
@@ -40,6 +40,7 @@ export function upsertCollectionEntry(db: Db, entry: CollectionEntry): void {
       bgg_rating = excluded.bgg_rating,
       bgg_rank = excluded.bgg_rank,
       last_modified = excluded.last_modified,
+      date_added = COALESCE(excluded.date_added, collection_entries.date_added),
       synced_at = excluded.synced_at`,
   ).run({
     collId: entry.collId,
@@ -66,8 +67,14 @@ export function upsertCollectionEntry(db: Db, entry: CollectionEntry): void {
     bggRating: sqlNull(entry.bggRating),
     bggRank: sqlNull(entry.bggRank),
     lastModified: sqlNull(entry.lastModified),
+    dateAdded: sqlNull(entry.dateAdded ?? null),
     syncedAt: entry.syncedAt,
   });
+  if (entry.collId > 0) {
+    db.prepare(
+      "DELETE FROM collection_entries WHERE bgg_id = ? AND coll_id < 0",
+    ).run(entry.bggId);
+  }
 }
 
 export function upsertCollectionEntries(
@@ -86,7 +93,55 @@ export function upsertCollectionEntries(
       }
     }
   });
+  deleteReplacedSyntheticCollectionEntries(db);
   return entries.length;
+}
+
+/** Drop local wishlist rows (`coll_id < 0`) once BGG has a real coll_id for the same game. */
+export function deleteReplacedSyntheticCollectionEntries(db: Db): number {
+  const result = db
+    .prepare(
+      `DELETE FROM collection_entries
+       WHERE coll_id < 0
+         AND bgg_id IN (
+           SELECT bgg_id FROM collection_entries WHERE coll_id > 0
+         )`,
+    )
+    .run();
+  return Number(result.changes ?? 0);
+}
+
+/**
+ * After a full BGG collection snapshot, drop real coll_ids that BGG no longer
+ * returns. Local wishlist rows (`coll_id < 0`) stay until BGG assigns a real id.
+ */
+export function deleteCollectionEntriesNotInSnapshot(
+  db: Db,
+  keepCollIds: Iterable<number>,
+): number {
+  let deleted = 0;
+  runTransaction(db, () => {
+    db.exec(
+      "CREATE TEMP TABLE IF NOT EXISTS keep_coll_ids (coll_id INTEGER PRIMARY KEY)",
+    );
+    db.exec("DELETE FROM keep_coll_ids");
+    const insert = db.prepare(
+      "INSERT OR IGNORE INTO keep_coll_ids (coll_id) VALUES (?)",
+    );
+    for (const collId of keepCollIds) {
+      insert.run(collId);
+    }
+    const result = db
+      .prepare(
+        `DELETE FROM collection_entries
+         WHERE coll_id > 0
+           AND coll_id NOT IN (SELECT coll_id FROM keep_coll_ids)`,
+      )
+      .run();
+    deleted = Number(result.changes ?? 0);
+    db.exec("DROP TABLE keep_coll_ids");
+  });
+  return deleted;
 }
 
 export function getDistinctCollectionBggIds(db: Db): number[] {
@@ -125,7 +180,12 @@ export function getCollectionEntryByBggId(
   bggId: number,
 ): CollectionEntry | null {
   const row = db
-    .prepare("SELECT * FROM collection_entries WHERE bgg_id = ? LIMIT 1")
+    .prepare(
+      `SELECT * FROM collection_entries
+       WHERE bgg_id = ?
+       ORDER BY (coll_id < 0) ASC, coll_id DESC
+       LIMIT 1`,
+    )
     .get(bggId) as CollectionEntryRow | undefined;
   return row ? mapCollectionRow(row) : null;
 }
@@ -190,6 +250,7 @@ export function upsertLocalWishlist(
     bggRating: input.bggRating,
     bggRank: input.bggRank,
     lastModified: null,
+    dateAdded: null,
     syncedAt: now,
   };
   upsertCollectionEntry(db, entry);
@@ -220,6 +281,7 @@ interface CollectionEntryRow {
   bgg_rating: number | null;
   bgg_rank: number | null;
   last_modified: string | null;
+  date_added: string | null;
   synced_at: string;
 }
 
@@ -249,6 +311,39 @@ function mapCollectionRow(row: CollectionEntryRow): CollectionEntry {
     bggRating: row.bgg_rating,
     bggRank: row.bgg_rank,
     lastModified: row.last_modified,
+    dateAdded: row.date_added ?? null,
     syncedAt: row.synced_at,
   };
+}
+
+export function countCollectionRowsMissingDateAdded(db: Db): number {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS n
+       FROM collection_entries
+       WHERE coll_id > 0
+         AND (date_added IS NULL OR trim(date_added) = '')`,
+    )
+    .get() as { n: number };
+  return Number(row.n ?? 0);
+}
+
+export function updateCollectionDateAdded(
+  db: Db,
+  rows: Array<{ collId: number; dateAdded: string }>,
+): number {
+  if (rows.length === 0) return 0;
+  const stmt = db.prepare(
+    `UPDATE collection_entries
+     SET date_added = ?
+     WHERE coll_id = ?`,
+  );
+  let updated = 0;
+  runTransaction(db, () => {
+    for (const row of rows) {
+      const result = stmt.run(row.dateAdded, row.collId);
+      updated += Number(result.changes ?? 0);
+    }
+  });
+  return updated;
 }

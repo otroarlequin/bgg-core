@@ -8,6 +8,8 @@ import type {
 } from "../../api/types";
 import { AppModal } from "../../components/AppModal";
 import { BggLink } from "../../components/BggLink";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
+import { HeartIcon, HomeIcon, SparkIcon } from "../../components/icons";
 
 function gapKey(gap: { facet: string; value: string }): string {
   return `${gap.facet}:${gap.value}`;
@@ -166,15 +168,12 @@ export function SmartWishlistActivity({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Wishlist inteligente</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Prioriza lo que ya marcaste según cómo juegas y filtra por huecos de tu
-          mesa. Para descubrir juegos nuevos desde la hot list de BGG, usa Hotness
-          scout.
-        </p>
-
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <PageHeader
+        title="Wishlist inteligente"
+        hint="Prioriza lo que ya marcaste según cómo juegas y filtra por huecos de tu mesa. Para descubrir juegos nuevos desde la hot list de BGG, usa Hotness scout."
+        icon={<HeartIcon />}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
           <label className="block text-sm text-ink-soft">
             Modo
             <select
@@ -207,7 +206,7 @@ export function SmartWishlistActivity({
             Incluir expansiones
           </label>
         </div>
-      </div>
+      </PageHeader>
 
       {error ? (
         <p className="rounded-xl border border-red-900 bg-red-950/40 p-4 text-red-200">
@@ -222,7 +221,7 @@ export function SmartWishlistActivity({
       {!loading && data ? (
         <>
           <section className="space-y-3">
-            <h3 className="text-base font-semibold text-ink">Tu mesa</h3>
+            <SectionTitle title="Tu mesa" icon={<HomeIcon />} />
             {data.profile.topMechanics.length > 0 ? (
               <p className="text-sm text-muted">
                 Mecánicas:{" "}
@@ -330,9 +329,10 @@ export function SmartWishlistActivity({
 
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-base font-semibold text-ink">
-                Prioridades en tu wishlist
-              </h3>
+              <SectionTitle
+                title="Prioridades en tu wishlist"
+                icon={<SparkIcon />}
+              />
               {data.localSuggestions.length > 0 ? (
                 <p className="text-xs text-muted">
                   Mostrando {filteredLocal.length} de{" "}

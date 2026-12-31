@@ -4,12 +4,22 @@ import { fetchCollectionFacets, postDuelAction } from "../../api/client";
 import type { DuelOutput, DuelPoolFilters, DuelSession } from "../../api/types";
 import { BGG_LANGUAGE_DEPENDENCE_LEVELS } from "../../constants/language-dependence";
 import { CollapsiblePanel } from "../../components/CollapsiblePanel";
+import { DateField } from "../../components/DateField";
+import { PageHeader } from "../../components/PageHeader";
+import { FilterIcon, TrophyIcon } from "../../components/icons";
 import { DuelComparisonView } from "../../components/DuelComparison";
 import {
   FilterNumberInput,
   FilterSelect,
   MultiFilterSelect,
 } from "../../components/FilterField";
+import {
+  FilterGrid,
+  FilterSection,
+  FilterStack,
+  FilterToggle,
+  FilterToggleRow,
+} from "../../components/FilterLayout";
 import { GameCard } from "../../components/GameCard";
 import { ExportActions } from "../../components/ExportActions";
 import {
@@ -196,13 +206,11 @@ export function DuelActivity() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Duel ranking del periodo</h2>
-        <p className="mt-1 text-sm text-muted">
-          Compara juegos jugados en un periodo y elige cuál disfrutaste más hasta
-          encontrar el mejor del periodo.
-        </p>
-      </div>
+      <PageHeader
+        title="Duel ranking del periodo"
+        hint="Compara juegos jugados en un periodo y elige cuál disfrutaste más hasta encontrar el mejor del periodo."
+        icon={<TrophyIcon />}
+      />
 
       {step === "setup" ? (
         <div className="space-y-4">
@@ -238,24 +246,20 @@ export function DuelActivity() {
 
           <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
             <div className="grid gap-3 md:grid-cols-3">
-              <label className="text-sm">
-                <span className="mb-1 block text-muted">Desde</span>
-                <input
-                  type="date"
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-muted">Hasta</span>
-                <input
-                  type="date"
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </label>
+              <DateField
+                label="Desde"
+                value={from}
+                max={to || undefined}
+                disabled={loading}
+                onChange={setFrom}
+              />
+              <DateField
+                label="Hasta"
+                value={to}
+                min={from || undefined}
+                disabled={loading}
+                onChange={setTo}
+              />
               <label className="text-sm">
                 <span className="mb-1 block text-muted">Partidas mín. por juego</span>
                 <input
@@ -273,100 +277,100 @@ export function DuelActivity() {
             title="Filtros del torneo"
             defaultOpen={false}
             summary={filtersSummary(filters)}
+            icon={<FilterIcon />}
           >
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+            <FilterStack>
+              <FilterSection title="Estado">
+                <FilterToggleRow>
+                  <FilterToggle
                     checked={filters.ownedOnly ?? false}
-                    onChange={(e) =>
-                      setFilters({ ...filters, ownedOnly: e.target.checked })
+                    onChange={(ownedOnly) =>
+                      setFilters({ ...filters, ownedOnly })
                     }
-                  />
-                  Solo owned
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  >
+                    Solo owned
+                  </FilterToggle>
+                  <FilterToggle
                     checked={filters.includeExpansions !== false}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        includeExpansions: e.target.checked,
-                      })
+                    onChange={(includeExpansions) =>
+                      setFilters({ ...filters, includeExpansions })
                     }
-                  />
-                  Incluir expansiones
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  >
+                    Incluir expansiones
+                  </FilterToggle>
+                  <FilterToggle
                     checked={filters.excludeVirtual ?? false}
-                    onChange={(e) =>
+                    onChange={(excludeVirtual) =>
+                      setFilters({ ...filters, excludeVirtual })
+                    }
+                  >
+                    Excluir virtuales (TTS/BGA)
+                  </FilterToggle>
+                </FilterToggleRow>
+              </FilterSection>
+
+              <FilterSection title="Juego">
+                <FilterGrid>
+                  <FilterSelect
+                    label="Diseñador"
+                    options={options.designers}
+                    value={filters.designer}
+                    onChange={(designer) => setFilters({ ...filters, designer })}
+                  />
+                  <FilterSelect
+                    label="Dependencia del idioma"
+                    options={options.languageDependence}
+                    value={filters.languageDependence}
+                    placeholder="Todas"
+                    onChange={(languageDependence) =>
+                      setFilters({ ...filters, languageDependence })
+                    }
+                  />
+                  <FilterNumberInput
+                    label="Jugadores"
+                    value={filters.players}
+                    min={1}
+                    onChange={(players) => setFilters({ ...filters, players })}
+                  />
+                  <FilterNumberInput
+                    label="Peso máx."
+                    value={filters.maxWeight}
+                    onChange={(maxWeight) =>
+                      setFilters({ ...filters, maxWeight })
+                    }
+                  />
+                </FilterGrid>
+              </FilterSection>
+
+              <FilterSection title="Taxonomía">
+                <FilterGrid cols={2}>
+                  <MultiFilterSelect
+                    label="Categorías"
+                    options={options.categories}
+                    values={filters.categories ?? []}
+                    onChange={(categories) =>
                       setFilters({
                         ...filters,
-                        excludeVirtual: e.target.checked,
+                        categories:
+                          categories.length > 0 ? categories : undefined,
                       })
                     }
                   />
-                  Excluir virtuales (TTS/BGA)
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <FilterSelect
-                  label="Diseñador"
-                  options={options.designers}
-                  value={filters.designer}
-                  onChange={(designer) => setFilters({ ...filters, designer })}
-                />
-                <FilterSelect
-                  label="Dependencia del idioma"
-                  options={options.languageDependence}
-                  value={filters.languageDependence}
-                  placeholder="Todas"
-                  onChange={(languageDependence) =>
-                    setFilters({ ...filters, languageDependence })
-                  }
-                />
-                <FilterNumberInput
-                  label="Jugadores"
-                  value={filters.players}
-                  onChange={(players) => setFilters({ ...filters, players })}
-                />
-                <FilterNumberInput
-                  label="Peso máx."
-                  value={filters.maxWeight}
-                  onChange={(maxWeight) => setFilters({ ...filters, maxWeight })}
-                />
-              </div>
-
-              <div className="grid gap-3 lg:grid-cols-2">
-                <MultiFilterSelect
-                  label="Categorías"
-                  options={options.categories}
-                  values={filters.categories ?? []}
-                  onChange={(categories) =>
-                    setFilters({
-                      ...filters,
-                      categories: categories.length > 0 ? categories : undefined,
-                    })
-                  }
-                />
-                <MultiFilterSelect
-                  label="Mecánicas"
-                  options={options.mechanics}
-                  values={filters.mechanics ?? []}
-                  onChange={(mechanics) =>
-                    setFilters({
-                      ...filters,
-                      mechanics: mechanics.length > 0 ? mechanics : undefined,
-                    })
-                  }
-                />
-              </div>
-            </div>
+                  <MultiFilterSelect
+                    label="Mecánicas"
+                    options={options.mechanics}
+                    values={filters.mechanics ?? []}
+                    onChange={(mechanics) =>
+                      setFilters({
+                        ...filters,
+                        mechanics:
+                          mechanics.length > 0 ? mechanics : undefined,
+                      })
+                    }
+                  />
+                </FilterGrid>
+              </FilterSection>
+            </FilterStack>
           </CollapsiblePanel>
 
           <button

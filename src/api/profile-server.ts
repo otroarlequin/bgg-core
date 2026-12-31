@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { getCookie, deleteCookie } from "hono/cookie";
+import { allowedCorsOrigins, securityHeaders } from "./http-security.js";
 import { createMiddleware } from "hono/factory";
 import { loadConfig } from "../config/index.js";
 import {
@@ -19,6 +20,7 @@ import { summaryRoutes } from "./routes/summary.js";
 import { collectionRoutes } from "./routes/collection.js";
 import { playsRoutes } from "./routes/plays.js";
 import { activitiesRoutes } from "./routes/activities.js";
+import { insightsRoutes } from "./routes/insights.js";
 import { bggRoutes } from "./routes/bgg.js";
 import { mediaRoutes } from "./routes/media.js";
 import { profileRoutes } from "./routes/profile.js";
@@ -39,17 +41,16 @@ const serveWeb = existsSync(join(webRoot, "index.html"));
 
 const app = new Hono();
 
+app.use("*", securityHeaders());
 app.use("*", compress());
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ message: "Error interno" }, 500);
+});
 app.use(
   "/api/*",
   cors({
-    origin: [
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
-      "http://localhost:5174",
-      "http://127.0.0.1:5174",
-      ...(process.env.CORS_ORIGIN ? [process.env.CORS_ORIGIN] : []),
-    ],
+    origin: allowedCorsOrigins(),
     credentials: true,
   }),
 );
@@ -108,6 +109,7 @@ app.route("/api/summary", summaryRoutes);
 app.route("/api/collection", collectionRoutes);
 app.route("/api/plays", playsRoutes);
 app.route("/api/activities", activitiesRoutes);
+app.route("/api/insights", insightsRoutes);
 app.route("/api/bgg", bggRoutes);
 app.route("/api/media", mediaRoutes);
 

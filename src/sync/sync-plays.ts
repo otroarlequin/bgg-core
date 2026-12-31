@@ -25,6 +25,8 @@ export async function syncPlays(
   let page = 1;
   let total = 0;
   let count = 0;
+  let snapshotComplete = true;
+  const seenPlayIds = new Set<number>();
   const batch: ReturnType<typeof mapPlayItem>[] = [];
 
   do {
@@ -36,10 +38,15 @@ export async function syncPlays(
 
     total = result.plays.total ?? 0;
     const plays = result.plays.play ?? [];
-    if (plays.length === 0) break;
+    if (plays.length === 0) {
+      if (total > 0 && (page - 1) * 100 < total) snapshotComplete = false;
+      break;
+    }
 
     for (const play of plays) {
-      batch.push(mapPlayItem(play, new Date().toISOString()));
+      const mapped = mapPlayItem(play, new Date().toISOString());
+      seenPlayIds.add(mapped.play.playId);
+      batch.push(mapped);
     }
 
     if (batch.length >= 100) {
@@ -51,6 +58,25 @@ export async function syncPlays(
 
   if (batch.length > 0) {
     count += storage.plays.upsertPlays(storage.db, batch);
+  }
+
+  const fullSnapshot = !(incremental && previous?.lastSyncedAt);
+  if (fullSnapshot && snapshotComplete) {
+    if (seenPlayIds.size === 0) {
+      const local = mindate
+        ? (storage.db
+            .prepare("SELECT COUNT(*) AS n FROM plays WHERE date >= ?")
+            .get(mindate) as { n: number })
+        : (storage.db.prepare("SELECT COUNT(*) AS n FROM plays").get() as {
+            n: number;
+          });
+      if (local.n > 0) {
+        throw new Error(
+          "BGG devolvió partidas vacías; no se borró el historial local.",
+        );
+      }
+    }
+    storage.plays.deletePlaysNotInSnapshot(storage.db, seenPlayIds, mindate);
   }
 
   storage.syncState.setSyncState(

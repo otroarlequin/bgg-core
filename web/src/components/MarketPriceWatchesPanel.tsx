@@ -12,6 +12,7 @@ import {
   wishlistPriorityLabel,
 } from "../marketLabels";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { BellIcon } from "./icons";
 
 const CURRENCIES = ["USD", "EUR", "CAD", "GBP"];
 
@@ -257,6 +258,7 @@ export function MarketPriceWatchesPanel({
           : "Define un precio objetivo por juego"
       }
       className="rounded-xl border border-border bg-surface-raised/60"
+      icon={<BellIcon />}
     >
       <div className="space-y-4">
         {loading ? (

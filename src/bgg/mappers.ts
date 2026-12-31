@@ -251,6 +251,7 @@ export function mapCollectionItemToEntry(
     ),
     bggRank: toInt(item.stats?.rating?.ranks?.rank?.[0]?.value),
     lastModified: status?.lastmodified ?? null,
+    dateAdded: null,
     syncedAt,
   };
 }

@@ -1,6 +1,6 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionEntry, Play, PlayPlayer } from "../src/domain/types.js";
 import { createQueryService } from "../src/query/index.js";
@@ -171,6 +171,38 @@ describe("profile session store disk restore", () => {
     );
 
     store.destroyProfileSession(created.id);
+  });
+
+  it("does not delete files outside the sessions dir from a crafted id or dbPath", async () => {
+    const { existsSync: exists } = await import("node:fs");
+    const dir = mkdtempSync(join(tmpdir(), "bgg-profile-traversal-"));
+    process.env.PROFILE_SESSIONS_DIR = dir;
+    vi.resetModules();
+    const store = await import("../src/profile/session-store.js");
+
+    const victimMeta = join(dirname(dir), "secret.meta.json");
+    writeFileSync(victimMeta, "keep-meta");
+    store.destroyProfileSession("../secret");
+    store.getProfileSession("../../etc/passwd");
+    expect(exists(victimMeta)).toBe(true);
+    unlinkSync(victimMeta);
+
+    const victimDb = join(dirname(dir), "secret.db");
+    writeFileSync(victimDb, "keep-db");
+    const id = "a".repeat(48);
+    writeFileSync(
+      join(dir, `${id}.meta.json`),
+      JSON.stringify({
+        id,
+        username: "attacker",
+        dbPath: victimDb,
+        createdAt: Date.now(),
+        lastAccessAt: Date.now(),
+      }),
+    );
+    store.destroyProfileSession(id);
+    expect(existsSync(victimDb)).toBe(true);
+    unlinkSync(victimDb);
   });
 });
 
@@ -587,6 +619,19 @@ describe("queryGamesPlayedInPeriod", () => {
       },
     ]);
 
+    const filtered = queries.queryPlays({
+      winner: "Test",
+      location: "Home",
+      designer: "Martin Wallace",
+    });
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.playId).toBe(1);
+
+    const facets = queries.queryPlayFacets({ from: "2026-01-01", to: "2026-06-30" });
+    expect(facets.winners).toContain("Test");
+    expect(facets.locations).toEqual(expect.arrayContaining(["Club", "Home"]));
+    expect(facets.designers).toContain("Martin Wallace");
+
     const results = queries.queryGamesPlayedInPeriod({
       from: "2026-01-01",
       to: "2026-06-30",
@@ -689,6 +734,79 @@ describe("pairwise-duel", () => {
     );
     expect(result.winner).toBeTruthy();
     expect(currentSession.status).toBe("completed");
+  });
+
+  it("keeps the pending pair after the process loses RAM", async () => {
+    const { storage, queries, dbPath } = createTestContext();
+    const now = new Date().toISOString();
+    for (const [id, name] of [
+      [100, "Brass"],
+      [200, "Root"],
+    ] as const) {
+      storage.games.upsertGame(storage.db, {
+        bggId: id,
+        name,
+        yearPublished: 2020,
+        minPlayers: 2,
+        maxPlayers: 4,
+        playingTime: 60,
+        minPlayTime: 30,
+        maxPlayTime: 90,
+        weight: 2.5,
+        imageUrl: null,
+        thumbnailUrl: null,
+        designers: [],
+        artists: [],
+        publishers: [],
+        mechanics: [],
+        categories: [],
+        languageDependence: null,
+        bggRating: 8,
+        bggRank: null,
+        thingSyncedAt: now,
+      });
+      seedPlays(storage, [
+        {
+          play: {
+            playId: id,
+            bggId: id,
+            gameName: name,
+            date: "2026-02-01",
+            quantity: 1,
+            length: 60,
+            location: "",
+            incomplete: false,
+            nowinstats: true,
+            comments: null,
+            syncedAt: now,
+          },
+          players: [],
+        },
+      ]);
+    }
+
+    const ctx = { queries, storage, outputDir: dbPath };
+    const session = createSession(ctx, {
+      from: "2026-01-01",
+      to: "2026-06-30",
+    });
+    const next = await runPairwiseDuel(
+      { action: "next", sessionId: session.id },
+      ctx,
+    );
+    expect(next.duel).toBeTruthy();
+
+    vi.resetModules();
+    const duel = await import("../src/activities/pairwise-duel/index.js");
+    const chosen = await duel.runPairwiseDuel(
+      {
+        action: "choose",
+        sessionId: session.id,
+        winnerBggId: next.duel!.candidateA.bggId,
+      },
+      ctx,
+    );
+    expect(chosen.session?.status).toBe("completed");
   });
 
   it("filters ownedOnly pool", () => {

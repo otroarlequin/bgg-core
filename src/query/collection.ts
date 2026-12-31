@@ -1,11 +1,12 @@
 import type { CollectionQueryResult, GameSubtype } from "../domain/types.js";
 import { BGG_LANGUAGE_DEPENDENCE_LEVELS } from "../domain/language-dependence.js";
 import type { Db } from "../storage/database.js";
-import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
 import {
-  decodeHtmlEntities,
-  decodeHtmlEntitiesList,
-} from "../utils/html-entities.js";
+  SQL_COLLECTION_CANONICAL_ROW,
+  SQL_RESOLVED_GAME_NAME,
+} from "../storage/sql-utils.js";
+import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { parseDecodedJsonArray as parseJsonArray } from "../utils/json-array.js";
 
 export interface QueryCollectionParams {
   own?: boolean;
@@ -46,18 +47,6 @@ type FacetField =
   | "languageDependence"
   | "players";
 
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed)
-      ? decodeHtmlEntitiesList(parsed.map(String))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 function addUniqueValues(target: Set<string>, values: string[]): void {
   for (const value of values) {
     const trimmed = value.trim();
@@ -90,7 +79,7 @@ function buildCollectionConditions(
   params: QueryCollectionParams,
   exclude: FacetField[] = [],
 ): { conditions: string[]; values: unknown[] } {
-  const conditions: string[] = ["1=1"];
+  const conditions: string[] = ["1=1", SQL_COLLECTION_CANONICAL_ROW];
   const values: unknown[] = [];
   const skip = new Set(exclude);
 
@@ -243,9 +232,15 @@ export function queryCollection(
       `g.weight DESC NULLS LAST, ${SQL_RESOLVED_GAME_NAME} COLLATE NOCASE ASC`,
   } as const;
   const sortKey = params.sortBy ?? "name";
-  const sortBy = sortMap[sortKey];
-  const limitClause = params.limit ? "LIMIT ?" : "";
-  if (params.limit) values.push(params.limit);
+  const sortBy = Object.hasOwn(sortMap, sortKey)
+    ? sortMap[sortKey as keyof typeof sortMap]
+    : sortMap.name;
+  const limit =
+    params.limit != null && Number.isFinite(params.limit)
+      ? Math.min(Math.floor(params.limit), 500)
+      : 0;
+  const limitClause = limit > 0 ? "LIMIT ?" : "";
+  if (limit > 0) values.push(limit);
 
   const sql = `
     SELECT

@@ -81,6 +81,47 @@ export function upsertPlays(
   return items.length;
 }
 
+/**
+ * After a full plays snapshot, drop local plays BGG no longer returns.
+ * When `mindate` is set (Profile), only plays on/after that date are in scope.
+ */
+export function deletePlaysNotInSnapshot(
+  db: Db,
+  keepPlayIds: Iterable<number>,
+  mindate?: string,
+): number {
+  let deleted = 0;
+  runTransaction(db, () => {
+    db.exec(
+      "CREATE TEMP TABLE IF NOT EXISTS keep_play_ids (play_id INTEGER PRIMARY KEY)",
+    );
+    db.exec("DELETE FROM keep_play_ids");
+    const insert = db.prepare(
+      "INSERT OR IGNORE INTO keep_play_ids (play_id) VALUES (?)",
+    );
+    for (const playId of keepPlayIds) {
+      insert.run(playId);
+    }
+    const result = mindate
+      ? db
+          .prepare(
+            `DELETE FROM plays
+             WHERE date >= ?
+               AND play_id NOT IN (SELECT play_id FROM keep_play_ids)`,
+          )
+          .run(mindate)
+      : db
+          .prepare(
+            `DELETE FROM plays
+             WHERE play_id NOT IN (SELECT play_id FROM keep_play_ids)`,
+          )
+          .run();
+    deleted = Number(result.changes ?? 0);
+    db.exec("DROP TABLE keep_play_ids");
+  });
+  return deleted;
+}
+
 export function getLatestPlayDate(db: Db): string | null {
   const row = db
     .prepare("SELECT MAX(date) AS max_date FROM plays")

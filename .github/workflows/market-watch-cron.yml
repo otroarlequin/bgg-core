@@ -60,7 +60,7 @@ jobs:
           }
 
           status=0
-          # Sync incremental colección + partidas; el servidor lo limita a 1×/día.
+          # Sync completa colección + partidas; el servidor lo limita a 1×/día.
           post_cron "bgg-sync" || status=1
           post_cron "market-watches" || status=1
           exit "$status"

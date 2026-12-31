@@ -7,7 +7,7 @@ import { createResendDigestSender } from "../../notify/resend.js";
 import {
   isBggSyncInFlight,
   isDailyBggSyncDue,
-  runIncrementalBggSync,
+  runBggSync,
 } from "../../sync/incremental.js";
 import { getDb } from "../context.js";
 import { verifyCronSecret } from "../cron-auth.js";
@@ -35,7 +35,7 @@ cronRoutes.post("/bgg-sync", async (c) => {
   }
 
   try {
-    const result = await runIncrementalBggSync(db, loadConfig());
+    const result = await runBggSync(db, loadConfig());
     return c.json({ ok: true, skipped: false, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

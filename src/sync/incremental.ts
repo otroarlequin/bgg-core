@@ -7,7 +7,7 @@ import { getSyncState } from "../storage/repos/sync-state.js";
 import { syncCollection } from "./sync-collection.js";
 import { syncPlays } from "./sync-plays.js";
 
-export interface IncrementalBggSyncResult {
+export interface BggSyncResult {
   username: string;
   collection?: { count: number; incremental: boolean };
   plays?: { count: number; incremental: boolean };
@@ -21,11 +21,12 @@ export function isBggSyncInFlight(): boolean {
   return syncInFlight;
 }
 
-export async function runIncrementalBggSync(
+/** Full snapshot so UI, cron and db:push drop rows BGG no longer returns. */
+export async function runBggSync(
   db: Db,
   config: AppConfig,
   options: { collection?: boolean; plays?: boolean } = {},
-): Promise<IncrementalBggSyncResult> {
+): Promise<BggSyncResult> {
   if (syncInFlight) {
     throw new Error("Ya hay una sincronización en curso. Espera a que termine.");
   }
@@ -39,15 +40,15 @@ export async function runIncrementalBggSync(
     const client = createBggClient(token);
     const storage = createStorageService(db);
 
-    const result: IncrementalBggSyncResult = { username, durationMs: 0 };
+    const result: BggSyncResult = { username, durationMs: 0 };
     if (doCollection) {
       result.collection = await syncCollection(storage, client, username, {
-        incremental: true,
+        incremental: false,
       });
     }
     if (doPlays) {
       result.plays = await syncPlays(storage, client, username, {
-        incremental: true,
+        incremental: false,
       });
     }
     result.durationMs = Date.now() - started;

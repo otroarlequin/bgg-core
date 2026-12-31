@@ -1,6 +1,9 @@
 import type { GameSubtype } from "../domain/types.js";
 import type { Db } from "../storage/database.js";
-import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
+import {
+  SQL_COLLECTION_CANONICAL_ROW,
+  SQL_RESOLVED_GAME_NAME,
+} from "../storage/sql-utils.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
 
 export interface ShelfOfShameParams {
@@ -41,6 +44,7 @@ export function queryShelfOfShame(
     "ce.own = 1",
     "ce.num_plays = 0",
     "NOT EXISTS (SELECT 1 FROM plays p WHERE p.bgg_id = ce.bgg_id)",
+    SQL_COLLECTION_CANONICAL_ROW,
   ];
   const values: unknown[] = [];
 
@@ -84,8 +88,12 @@ export function queryShelfOfShame(
     }
   }
 
-  const limitClause = params.limit ? "LIMIT ?" : "";
-  if (params.limit) values.push(params.limit);
+  const limit =
+    params.limit != null && Number.isFinite(params.limit)
+      ? Math.min(Math.floor(params.limit), 500)
+      : 0;
+  const limitClause = limit > 0 ? "LIMIT ?" : "";
+  if (limit > 0) values.push(limit);
 
   const rows = db
     .prepare(

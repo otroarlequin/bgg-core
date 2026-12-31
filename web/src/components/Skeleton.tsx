@@ -48,10 +48,10 @@ export function StatCardsSkeleton({ count = 4 }: { count?: number }) {
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="flex flex-col items-center rounded-xl border border-border bg-surface-raised/70 px-3 py-4"
+          className="rounded-lg border border-border bg-surface-card px-3 py-2"
         >
           <Skeleton className="h-3 w-16" />
-          <Skeleton className="mt-2 h-8 w-12" />
+          <Skeleton className="mt-2 h-6 w-12" />
         </div>
       ))}
     </div>

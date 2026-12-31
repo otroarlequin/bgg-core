@@ -178,6 +178,35 @@ export interface PlaysQueryParams {
   to?: string;
   bggId?: number;
   includeIncomplete?: boolean;
+  own?: boolean;
+  wishlist?: boolean;
+  preordered?: boolean;
+  minPlays?: number;
+  includeExpansions?: boolean;
+  excludeVirtual?: boolean;
+  designer?: string;
+  artist?: string;
+  publisher?: string;
+  categories?: string[];
+  mechanics?: string[];
+  languageDependence?: string;
+  players?: number;
+  maxWeight?: number;
+  winner?: string;
+  location?: string;
+}
+
+export interface PlayFacets {
+  designers: string[];
+  artists: string[];
+  publishers: string[];
+  categories: string[];
+  mechanics: string[];
+  languageDependence: string[];
+  playersMin: number;
+  playersMax: number;
+  winners: string[];
+  locations: string[];
 }
 
 export type MatchFacet =
@@ -754,6 +783,174 @@ export interface InsightsResult {
     fetchedAt: string | null;
     error: string | null;
   };
+  isProfile: boolean;
+}
+
+export type InsightsGamesScope = "owned" | "owned-wishlist";
+
+export interface InsightsCountBucket {
+  id: string;
+  label: string;
+  count: number;
+}
+
+export interface InsightsFacetRow {
+  name: string;
+  count: number;
+  avgRating: number | null;
+}
+
+export interface InsightsRankedGame extends InsightsGameRef {
+  rank: number;
+}
+
+export interface InsightsDisparityGame extends InsightsGameRef {
+  personalRating: number;
+  bggRating: number;
+  disparity: number;
+}
+
+export interface InsightsMatrix {
+  rowLabels: string[];
+  colLabels: string[];
+  cells: number[][];
+}
+
+export interface InsightsGamesResult {
+  scope: InsightsGamesScope;
+  overview: {
+    ownedBase: number;
+    ownedExpansions: number;
+    playedPct: number | null;
+    avgPlays: number | null;
+    with10PlusPlays: number;
+    ratedPct: number | null;
+    avgRating: number | null;
+  };
+  status: {
+    own: number;
+    prevOwned: number;
+    forTrade: number;
+    want: number;
+    wantToPlay: number;
+    wantToBuy: number;
+    wishlist: number;
+    preordered: number;
+    hasParts: number;
+    wantParts: number;
+  };
+  weights: InsightsCountBucket[];
+  durations: InsightsCountBucket[];
+  years: InsightsCountBucket[];
+  languages: InsightsCountBucket[];
+  rankings: {
+    rankedPct: number | null;
+    inTop100: number;
+    inTop1000: number;
+    highest: InsightsRankedGame | null;
+    lowest: InsightsRankedGame | null;
+    buckets: InsightsCountBucket[];
+  };
+  facets: {
+    designers: InsightsFacetRow[];
+    publishers: InsightsFacetRow[];
+    categories: InsightsFacetRow[];
+    mechanics: InsightsFacetRow[];
+  };
+  weightDuration: InsightsMatrix;
+  playersDuration: InsightsMatrix;
+  ratings: {
+    ratedCount: number;
+    avgPersonal: number | null;
+    avgBgg: number | null;
+    histogram: InsightsCountBucket[];
+    disparities: InsightsDisparityGame[];
+  };
+  top100: InsightsResult["top100"];
+  isProfile: boolean;
+}
+
+export interface InsightsGamePlays extends InsightsGameRef {
+  plays: number;
+}
+
+export interface InsightsHIndexGame extends InsightsGamePlays {
+  firstPlay: string;
+  lastPlay: string;
+}
+
+export interface InsightsWinGame extends InsightsGamePlays {
+  wins: number;
+  winRate: number;
+}
+
+export interface InsightsCompanionRich extends InsightsCompanion {
+  lastPlayed: string | null;
+}
+
+export interface InsightsPlaysResult {
+  years: number[];
+  selectedYear: number | null;
+  yearly: InsightsYearBucket[];
+  selected: InsightsResult["selected"];
+  players: {
+    companions: InsightsCompanionRich[];
+    playerCounts: InsightsPlayerCountBucket[];
+    avgWeight: number | null;
+    weightBuckets: InsightsWeightBucket[];
+  };
+  curiosities: InsightsCuriosity;
+  overview: {
+    totalPlays: number;
+    uniqueGames: number;
+    notOwnedPct: number | null;
+    playedOnce: number;
+    played5Plus: number;
+    played10Plus: number;
+    played25Plus: number;
+    avgPerWeek: number | null;
+    avgPerMonth: number | null;
+    avgPerYear: number | null;
+    hours: number;
+    hIndex: number;
+  };
+  heatmap: {
+    from: string;
+    to: string;
+    days: Array<{ date: string; playCount: number }>;
+  };
+  weekdays: Array<{ id: string; label: string; plays: number }>;
+  mostPlayed: InsightsGamePlays[];
+  playedOnce: Array<InsightsGamePlays & { lastPlay: string }>;
+  durationBuckets: Array<{ id: string; label: string; plays: number }>;
+  facets: {
+    designers: Array<{ name: string; plays: number }>;
+    publishers: Array<{ name: string; plays: number }>;
+    mechanics: Array<{ name: string; plays: number }>;
+    categories: Array<{ name: string; plays: number }>;
+  };
+  hIndexDetail: {
+    value: number;
+    games: InsightsHIndexGame[];
+    candidates: InsightsHIndexGame[];
+  };
+  records: {
+    currentStreak: number;
+    bestStreak: number;
+    longestDrought: { from: string; to: string; days: number } | null;
+    mostPlaysInDay: { date: string; plays: number } | null;
+    mostDebutsInDay: { date: string; plays: number } | null;
+    winPct: number | null;
+    wins: number;
+    decidedPlays: number;
+    winStreak: { from: string; to: string; length: number } | null;
+    lossStreak: { from: string; to: string; length: number } | null;
+    highWinGames: InsightsWinGame[];
+    lowWinGames: InsightsWinGame[];
+  };
+  locations: Array<{ name: string; plays: number }>;
+  venue: { physical: number; virtual: number };
+  top100: InsightsResult["top100"];
   isProfile: boolean;
 }
 

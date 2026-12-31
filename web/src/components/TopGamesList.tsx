@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TopGameSummary } from "../api/types";
 import { GameCard } from "./GameCard";
 import { ExportActions } from "./ExportActions";
@@ -11,13 +12,26 @@ interface TopGamesListProps {
   title: string;
   items: TopGameSummary[];
   valueLabel: string;
+  icon?: ReactNode;
 }
 
-export function TopGamesList({ title, items, valueLabel }: TopGamesListProps) {
+export function TopGamesList({
+  title,
+  items,
+  valueLabel,
+  icon,
+}: TopGamesListProps) {
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h3 className="font-medium text-ink">{title}</h3>
+        <div className="flex items-center gap-2">
+          {icon ? (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+              {icon}
+            </span>
+          ) : null}
+          <h3 className="font-medium text-ink">{title}</h3>
+        </div>
         <p className="mt-2 text-sm text-muted-dim">Sin datos aún.</p>
       </div>
     );
@@ -28,7 +42,14 @@ export function TopGamesList({ title, items, valueLabel }: TopGamesListProps) {
   return (
     <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-medium text-ink">{title}</h3>
+        <div className="flex items-center gap-2">
+          {icon ? (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+              {icon}
+            </span>
+          ) : null}
+          <h3 className="font-medium text-ink">{title}</h3>
+        </div>
         <ExportActions
           onDownloadPng={async () => {
             const canvas = await renderTopPlayedCard(exportInput);

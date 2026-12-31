@@ -1,18 +1,19 @@
 import { createMiddleware } from "hono/factory";
-import { timingSafeEqual } from "node:crypto";
 import { isValidCronRequest } from "./cron-auth.js";
-
-function safeEqual(a: string, b: string): boolean {
-  const aBuf = Buffer.from(a);
-  const bBuf = Buffer.from(b);
-  if (aBuf.length !== bBuf.length) return false;
-  return timingSafeEqual(aBuf, bBuf);
-}
+import {
+  authFailureLimited,
+  clearAuthFailures,
+  clientIp,
+  recordAuthFailure,
+  safeEqual,
+} from "./http-security.js";
 
 /**
  * Shared-password Basic Auth.
- * - Skip when APP_PASSWORD is unset (local dev).
+ * - Skip when APP_PASSWORD is unset (local dev only).
+ * - Production refuses to boot without APP_PASSWORD (see server.ts).
  * - Always allow GET /api/health (Fly checks).
+ * - Wrong passwords lock the client IP after repeated failures.
  */
 export function sharedPasswordAuth() {
   return createMiddleware(async (c, next) => {
@@ -24,9 +25,17 @@ export function sharedPasswordAuth() {
       return next();
     }
 
-    const password = process.env.APP_PASSWORD;
+    const password = process.env.APP_PASSWORD?.trim();
     if (!password) {
       return next();
+    }
+
+    const limitKey = `basic:${clientIp(c)}`;
+    const gate = authFailureLimited(limitKey);
+    if (!gate.allowed) {
+      return c.text("Too many attempts", 429, {
+        "Retry-After": String(gate.retryAfterSec),
+      });
     }
 
     const header = c.req.header("authorization");
@@ -40,6 +49,7 @@ export function sharedPasswordAuth() {
     try {
       decoded = Buffer.from(header.slice(6), "base64").toString("utf8");
     } catch {
+      recordAuthFailure(limitKey);
       return c.text("Invalid authorization", 401, {
         "WWW-Authenticate": 'Basic realm="bgg-core"',
       });
@@ -50,11 +60,13 @@ export function sharedPasswordAuth() {
       colon === -1 ? decoded : decoded.slice(colon + 1);
 
     if (!safeEqual(provided, password)) {
+      recordAuthFailure(limitKey);
       return c.text("Invalid credentials", 401, {
         "WWW-Authenticate": 'Basic realm="bgg-core"',
       });
     }
 
+    clearAuthFailures(limitKey);
     return next();
   });
 }

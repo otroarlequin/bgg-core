@@ -1,6 +1,7 @@
 import { createBggClient } from "../bgg/client.js";
 import { loadConfig, requireBggToken } from "../config/index.js";
 import { createStorageService } from "../storage/index.js";
+import { setStoredBggUsername } from "../storage/repos/app-settings.js";
 import { syncCollection, syncPlays, syncThings } from "../sync/index.js";
 import type { Db } from "../storage/database.js";
 
@@ -54,6 +55,7 @@ export async function bootstrapProfileSync(
   const token = requireBggToken(config);
   const client = createBggClient(token);
   const storage = createStorageService(db);
+  setStoredBggUsername(db, username);
   const playsMindate = profilePlaysMindate();
 
   await report("collection", "Descargando colección desde BGG…", 12);

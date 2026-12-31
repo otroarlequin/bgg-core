@@ -10,25 +10,28 @@ import {
   destroyProfileSession,
   getProfileSession,
   getSessionDb,
+  isProfileSessionId,
   listAllSessions,
   purgeExpiredSessions,
   sessionPublicView,
   updateSessionSyncMeta,
 } from "../../profile/session-store.js";
 import { runWithDbAsync } from "../context.js";
+import {
+  authFailureLimited,
+  clearAuthFailures,
+  clientIp,
+  cookieSecure,
+  recordAuthFailure,
+  safeEqual,
+} from "../http-security.js";
 
 export const profileRoutes = new Hono();
 
-function clientIp(c: {
-  req: { header: (name: string) => string | undefined };
-}): string {
-  return (
-    c.req.header("fly-client-ip") ??
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
-    c.req.header("x-real-ip") ??
-    "unknown"
-  );
-}
+const MAX_PROFILE_SYNCS = 2;
+const SYNC_COOLDOWN_MS = 20_000;
+let profileSyncsInFlight = 0;
+const lastSyncAt = new Map<string, number>();
 
 function adminPasswordConfigured(): string | null {
   const pw = process.env.PROFILE_ADMIN_PASSWORD?.trim();
@@ -44,6 +47,15 @@ function assertAdmin(c: {
     return c.json({ message: "Not found" }, 404);
   }
 
+  const limitKey = `profile-admin:${clientIp(c)}`;
+  const gate = authFailureLimited(limitKey);
+  if (!gate.allowed) {
+    return c.json(
+      { message: "Demasiados intentos. Espera unos minutos." },
+      429,
+    );
+  }
+
   const header = c.req.header("x-profile-admin-password");
   const auth = c.req.header("authorization");
   let provided = header?.trim() ?? "";
@@ -57,10 +69,32 @@ function assertAdmin(c: {
     }
   }
 
-  if (provided !== expected) {
+  if (!provided || !safeEqual(provided, expected)) {
+    recordAuthFailure(limitKey);
     return c.json({ message: "Forbidden" }, 403);
   }
+  clearAuthFailures(limitKey);
   return null;
+}
+
+function sessionCookie(c: Parameters<typeof setCookie>[0], id: string) {
+  setCookie(c, PROFILE_SESSION_COOKIE, id, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "Lax",
+    secure: cookieSecure(c),
+    maxAge: Math.floor(PROFILE_SESSION_TTL_MS / 1000),
+  });
+}
+
+function acquireProfileSync(): boolean {
+  if (profileSyncsInFlight >= MAX_PROFILE_SYNCS) return false;
+  profileSyncsInFlight += 1;
+  return true;
+}
+
+function releaseProfileSync(): void {
+  profileSyncsInFlight = Math.max(0, profileSyncsInFlight - 1);
 }
 
 profileRoutes.get("/session", (c) => {
@@ -99,41 +133,69 @@ profileRoutes.post("/session", async (c) => {
     );
   }
 
+  if (profileSyncsInFlight >= MAX_PROFILE_SYNCS) {
+    return c.json(
+      {
+        message:
+          "Hay demasiadas sincronizaciones en curso. Prueba en un momento.",
+      },
+      429,
+    );
+  }
+
+  if (!acquireProfileSync()) {
+    return c.json(
+      {
+        message:
+          "Hay demasiadas sincronizaciones en curso. Prueba en un momento.",
+      },
+      429,
+    );
+  }
+
   try {
     assertCanCreateSession(clientIp(c));
   } catch (error) {
+    releaseProfileSync();
     const message = error instanceof Error ? error.message : String(error);
     return c.json({ message }, 429);
   }
 
   const existingSid = getCookie(c, PROFILE_SESSION_COOKIE);
-  if (existingSid) {
-    destroyProfileSession(existingSid);
-  }
 
   let session;
   try {
-    session = createProfileSession(username);
+    session = createProfileSession(username, {
+      replaceSessionId: existingSid,
+    });
   } catch (error) {
+    releaseProfileSync();
     const message = error instanceof Error ? error.message : String(error);
     return c.json({ message }, 503);
   }
 
-  setCookie(c, PROFILE_SESSION_COOKIE, session.id, {
-    path: "/",
-    httpOnly: true,
-    sameSite: "Lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: Math.floor(PROFILE_SESSION_TTL_MS / 1000),
-  });
+  let db;
+  try {
+    db = getSessionDb(session);
+  } catch (error) {
+    destroyProfileSession(session.id);
+    releaseProfileSync();
+    const message = error instanceof Error ? error.message : String(error);
+    return c.json({ message }, 503);
+  }
+
+  if (existingSid && existingSid !== session.id) {
+    destroyProfileSession(existingSid);
+    lastSyncAt.delete(existingSid);
+  }
+  sessionCookie(c, session.id);
 
   c.header("Content-Type", "application/x-ndjson; charset=utf-8");
   c.header("Cache-Control", "no-cache");
   c.header("X-Accel-Buffering", "no");
 
-  const db = getSessionDb(session);
-
-  return stream(c, async (out) => {
+  try {
+    return stream(c, async (out) => {
     const writeLine = async (payload: unknown) => {
       await out.write(`${JSON.stringify(payload)}\n`);
     };
@@ -166,11 +228,21 @@ profileRoutes.post("/session", async (c) => {
       });
     } catch (error) {
       destroyProfileSession(session.id);
+      lastSyncAt.delete(session.id);
       deleteCookie(c, PROFILE_SESSION_COOKIE, { path: "/" });
-      const message = error instanceof Error ? error.message : String(error);
+      const message = (error instanceof Error ? error.message : String(error)).slice(
+        0,
+        300,
+      );
       await writeLine({ type: "error", ok: false, message });
+    } finally {
+      releaseProfileSync();
     }
   });
+  } catch (error) {
+    releaseProfileSync();
+    throw error;
+  }
 });
 
 /** Re-sync existing session (no wipe on partial failure). */
@@ -185,20 +257,46 @@ profileRoutes.post("/sync", async (c) => {
     return c.json({ message: "Sesión expirada o inválida." }, 401);
   }
 
-  // Renew cookie maxAge on activity
-  setCookie(c, PROFILE_SESSION_COOKIE, session.id, {
-    path: "/",
-    httpOnly: true,
-    sameSite: "Lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: Math.floor(PROFILE_SESSION_TTL_MS / 1000),
-  });
+  const previous = lastSyncAt.get(session.id) ?? 0;
+  if (Date.now() - previous < SYNC_COOLDOWN_MS) {
+    return c.json(
+      { message: "Espera unos segundos antes de volver a sincronizar." },
+      429,
+    );
+  }
+  if (profileSyncsInFlight >= MAX_PROFILE_SYNCS) {
+    return c.json(
+      {
+        message:
+          "Hay demasiadas sincronizaciones en curso. Prueba en un momento.",
+      },
+      429,
+    );
+  }
+
+  sessionCookie(c, session.id);
+  lastSyncAt.set(session.id, Date.now());
+  if (!acquireProfileSync()) {
+    return c.json(
+      {
+        message:
+          "Hay demasiadas sincronizaciones en curso. Prueba en un momento.",
+      },
+      429,
+    );
+  }
 
   c.header("Content-Type", "application/x-ndjson; charset=utf-8");
   c.header("Cache-Control", "no-cache");
   c.header("X-Accel-Buffering", "no");
 
-  const db = getSessionDb(session);
+  let db;
+  try {
+    db = getSessionDb(session);
+  } catch (error) {
+    releaseProfileSync();
+    throw error;
+  }
   const username = session.username;
 
   return stream(c, async (out) => {
@@ -233,13 +331,18 @@ profileRoutes.post("/sync", async (c) => {
         sync,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = (error instanceof Error ? error.message : String(error)).slice(
+        0,
+        300,
+      );
       updateSessionSyncMeta(session.id, {
         lastSyncAt: new Date().toISOString(),
         lastSyncOk: false,
         lastSyncError: message,
       });
       await writeLine({ type: "error", ok: false, message });
+    } finally {
+      releaseProfileSync();
     }
   });
 });
@@ -248,6 +351,7 @@ profileRoutes.delete("/session", (c) => {
   const sid = getCookie(c, PROFILE_SESSION_COOKIE);
   if (sid) {
     destroyProfileSession(sid);
+    lastSyncAt.delete(sid);
   }
   deleteCookie(c, PROFILE_SESSION_COOKIE, { path: "/" });
   return c.json({ ok: true });
@@ -266,6 +370,10 @@ profileRoutes.delete("/admin/sessions/:id", (c) => {
   const denied = assertAdmin(c);
   if (denied) return denied;
   const id = c.req.param("id");
+  if (!isProfileSessionId(id)) {
+    return c.json({ message: "id inválido" }, 400);
+  }
   destroyProfileSession(id);
+  lastSyncAt.delete(id);
   return c.json({ ok: true });
 });

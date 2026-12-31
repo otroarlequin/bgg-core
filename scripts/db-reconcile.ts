@@ -16,7 +16,6 @@
  *   --skip-bgg-sync   (push sin sync incremental BGG previo en local)
  */
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,26 +24,20 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { DatabaseSync } from "node:sqlite";
 import { loadConfig, type AppConfig } from "../src/config/index.js";
 import { createDatabase } from "../src/storage/database.js";
+import {
+  checkpointSqlite,
+  copySqliteDatabase,
+} from "../src/storage/sqlite-snapshot.js";
 import {
   assertNoAppDataLoss,
   compareAppDatabases,
   unionAppTablesInto,
 } from "../src/storage/reconcile-app-tables.js";
-import { runIncrementalBggSync } from "../src/sync/incremental.js";
+import { runBggSync } from "../src/sync/incremental.js";
 
 type Command = "status" | "pull" | "push";
-
-function checkpointSqlite(dbPath: string): void {
-  const db = new DatabaseSync(dbPath);
-  try {
-    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-  } finally {
-    db.close();
-  }
-}
 
 function argValue(flag: string): string | undefined {
   const idx = process.argv.indexOf(flag);
@@ -88,24 +81,79 @@ function resolveCommand(): Command {
   return "status";
 }
 
-function downloadRemote(
-  appName: string,
-  destPath: string,
-): { ok: true } | { ok: false; stderr: string } {
-  const get = fly([
+const REMOTE_WAL_CHECKPOINT =
+  "node -e \"const{DatabaseSync:D}=require('node:sqlite');const d=new D('/data/bgg.db');d.exec('PRAGMA wal_checkpoint(TRUNCATE)');d.close()\"";
+
+function checkpointRemote(appName: string): { ok: boolean; stderr: string } {
+  const result = fly([
     "ssh",
-    "sftp",
-    "get",
-    "/data/bgg.db",
-    destPath,
+    "console",
     "-a",
     appName,
+    "-C",
+    REMOTE_WAL_CHECKPOINT,
   ]);
+  if (flyOk(result)) return { ok: true, stderr: "" };
+  return {
+    ok: false,
+    stderr: String(result.stderr || result.stdout || "remote checkpoint failed").trim(),
+  };
+}
+
+function remoteWalPresent(appName: string): boolean {
+  const result = fly([
+    "ssh",
+    "console",
+    "-a",
+    appName,
+    "-C",
+    "sh -c 'if [ -s /data/bgg.db-wal ]; then echo WAL_PRESENT; else echo WAL_ABSENT; fi'",
+  ]);
+  const out = String(result.stdout || result.stderr || "");
+  return /WAL_PRESENT/.test(out);
+}
+
+function sftpGet(
+  appName: string,
+  remotePath: string,
+  destPath: string,
+): { ok: true } | { ok: false; stderr: string } {
+  const get = fly(["ssh", "sftp", "get", remotePath, destPath, "-a", appName]);
   if (get.status === 0 && existsSync(destPath)) return { ok: true };
   return {
     ok: false,
     stderr: String(get.stderr || get.stdout || "sftp get failed").trim(),
   };
+}
+
+function downloadRemote(
+  appName: string,
+  destPath: string,
+): { ok: true } | { ok: false; stderr: string } {
+  console.log("Checkpoint WAL remoto (PRAGMA wal_checkpoint TRUNCATE)...");
+  const checkpoint = checkpointRemote(appName);
+  if (!checkpoint.ok) {
+    console.warn(
+      `Aviso: no se pudo hacer checkpoint remoto (${checkpoint.stderr}). Se intentará copiar también el WAL.`,
+    );
+  }
+
+  const getDb = sftpGet(appName, "/data/bgg.db", destPath);
+  if (!getDb.ok) return getDb;
+
+  if (remoteWalPresent(appName)) {
+    const getWal = sftpGet(appName, "/data/bgg.db-wal", `${destPath}-wal`);
+    if (!getWal.ok) {
+      return {
+        ok: false,
+        stderr: `No se pudo copiar el WAL remoto: ${getWal.stderr}`,
+      };
+    }
+    sftpGet(appName, "/data/bgg.db-shm", `${destPath}-shm`);
+  }
+
+  checkpointSqlite(destPath);
+  return { ok: true };
 }
 
 function uploadRemote(appName: string, localPath: string): void {
@@ -168,10 +216,10 @@ async function syncLocalBggBeforePush(
   localDb: string,
   config: AppConfig,
 ): Promise<void> {
-  console.log("Sync BGG incremental en local antes de subir...");
+  console.log("Sync BGG en local antes de subir...");
   const db = createDatabase(localDb);
   try {
-    const result = await runIncrementalBggSync(db, config);
+    const result = await runBggSync(db, config);
     console.log(
       `Sync local OK (@${result.username}): colección ${result.collection?.count ?? 0}, partidas ${result.plays?.count ?? 0}, ${(result.durationMs / 1000).toFixed(1)}s`,
     );
@@ -222,6 +270,7 @@ async function main(): Promise<void> {
           "WARNING: no se pudo descargar remoto y usaste --i-know-this-can-wipe-app-data. Subiendo local sin merge.",
         );
         console.warn(dl.stderr);
+        checkpointSqlite(localDb);
         if (!localOnly) uploadRemote(appName, localDb);
         else console.log("local-only: nada que subir");
         return;
@@ -263,7 +312,7 @@ async function main(): Promise<void> {
     const backupDir = join(config.projectRoot, "data", "backups");
     mkdirSync(backupDir, { recursive: true });
     const backupPath = join(backupDir, `bgg.local.${timestamp()}.db`);
-    copyFileSync(localDb, backupPath);
+    copySqliteDatabase(localDb, backupPath);
     console.log(`Backup local → ${backupPath}`);
 
     const merge = unionAppTablesInto(localDb, oldDb);
@@ -278,9 +327,8 @@ async function main(): Promise<void> {
   }
 
   // push
-  checkpointSqlite(localDb);
   const mergedPath = join(workDir, "bgg-merged.db");
-  copyFileSync(localDb, mergedPath);
+  copySqliteDatabase(localDb, mergedPath);
   console.log("Merging remote app tables into local copy (union)...");
   const merge = unionAppTablesInto(mergedPath, oldDb);
   console.log(
@@ -300,7 +348,7 @@ async function main(): Promise<void> {
       argValue("--out") ?? join(config.projectRoot, "data", "bgg-merged.db"),
     );
     mkdirSync(dirname(out), { recursive: true });
-    copyFileSync(mergedPath, out);
+    copySqliteDatabase(mergedPath, out);
     console.log(`Wrote merged DB to ${out}`);
     return;
   }

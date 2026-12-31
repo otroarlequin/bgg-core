@@ -6,32 +6,6 @@ import {
   type ProfileAdminSessionView,
 } from "../api/client";
 
-const ADMIN_PW_KEY = "bgg-profile-admin-pw";
-
-function readStoredPassword(): string {
-  try {
-    return sessionStorage.getItem(ADMIN_PW_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function storePassword(pw: string): void {
-  try {
-    sessionStorage.setItem(ADMIN_PW_KEY, pw);
-  } catch {
-    // ignore
-  }
-}
-
-function clearStoredPassword(): void {
-  try {
-    sessionStorage.removeItem(ADMIN_PW_KEY);
-  } catch {
-    // ignore
-  }
-}
-
 function formatBytes(n: number | null): string {
   if (n == null) return "—";
   if (n < 1024) return `${n} B`;
@@ -40,7 +14,7 @@ function formatBytes(n: number | null): string {
 }
 
 export function ProfileAdminPage() {
-  const [password, setPassword] = useState(readStoredPassword);
+  const [password, setPassword] = useState("");
   const [draft, setDraft] = useState("");
   const [sessions, setSessions] = useState<ProfileAdminSessionView[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -53,17 +27,17 @@ export function ProfileAdminPage() {
     try {
       const result = await fetchProfileAdminSessions(pw);
       setSessions(result.sessions);
-      storePassword(pw);
       setPassword(pw);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
-        clearStoredPassword();
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404 || err.status === 429)) {
         setPassword("");
         setSessions([]);
         setError(
           err.status === 404
             ? "Admin no disponible (password no configurado en el servidor)."
-            : "Password incorrecto.",
+            : err.status === 429
+              ? "Demasiados intentos. Espera unos minutos."
+              : "Password incorrecto.",
         );
       } else {
         setError(err instanceof Error ? err.message : "Error al listar");
@@ -167,7 +141,6 @@ export function ProfileAdminPage() {
             <button
               type="button"
               onClick={() => {
-                clearStoredPassword();
                 setPassword("");
                 setSessions([]);
                 setDraft("");

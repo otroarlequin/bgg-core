@@ -1,16 +1,7 @@
 import type { Game } from "../../domain/types.js";
+import { parseJsonArray } from "../../utils/json-array.js";
 import type { Db } from "../database.js";
 import { sqlNull } from "../sql-utils.js";
-
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
 
 function serializeJsonArray(values: string[]): string {
   return JSON.stringify(values);

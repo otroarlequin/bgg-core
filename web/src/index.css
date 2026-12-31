@@ -79,6 +79,7 @@ body {
 */
 html {
   cursor: default;
+  color-scheme: dark;
 }
 
 *,

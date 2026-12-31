@@ -1,7 +1,11 @@
 import type { GameSubtype } from "../domain/types.js";
 import type { Db } from "../storage/database.js";
-import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
+import {
+  SQL_COLLECTION_CANONICAL_ROW,
+  SQL_RESOLVED_GAME_NAME,
+} from "../storage/sql-utils.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { parseJsonArray } from "../utils/json-array.js";
 
 export interface WhatToPlayParams {
   players: number;
@@ -36,16 +40,6 @@ export interface WhatToPlaySuggestion {
   designers: string[];
   score: number;
   reasons: string[];
-}
-
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
 }
 
 /** Accept string | string[] from JSON clients that unwrap single-item arrays. */
@@ -109,7 +103,7 @@ export function queryWhatToPlay(
   const categories = normalizeStringList(params.categories);
   const mechanics = normalizeStringList(params.mechanics);
   const languageDependence = params.languageDependence?.trim() || undefined;
-  const conditions = ["1=1"];
+  const conditions = ["1=1", SQL_COLLECTION_CANONICAL_ROW];
   const values: unknown[] = [];
 
   if (ownedOnly) {

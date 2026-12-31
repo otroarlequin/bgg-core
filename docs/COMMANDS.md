@@ -43,10 +43,10 @@ El **username** efectivo es el guardado en Configuración (tabla `app_settings`)
 | UI | **Configuración** (engranaje) → **Sincronizar con BGG** + username editable |
 | API settings | `GET` / `PUT /api/settings` (`confirmReplace` si cambia el usuario con datos) |
 | API sync | `POST /api/sync` con body opcional `{ "collection": true, "plays": true }` |
-| CLI colección | `npm run sync:collection` (`--full` para completa) |
-| CLI partidas | `npm run sync:plays` (`--full` para completa) |
+| CLI colección | `npm run sync:collection` (completa; `--incremental` solo cambios) |
+| CLI partidas | `npm run sync:plays` (completa; `--incremental` solo cambios) |
 | CLI metadatos | `npm run sync:things` (`--force` para re-sync; no está en el botón) |
-| Cron Fly (diario) | `POST /api/cron/bgg-sync` con `CRON_SECRET`; colección + partidas incremental, máx. 1 vez cada 20 h (`?force=1` lo salta) |
+| Cron Fly (diario) | `POST /api/cron/bgg-sync` con `CRON_SECRET`; colección + partidas completa (quita bajas en BGG), máx. 1 vez cada 20 h (`?force=1` lo salta) |
 
 **Sync diario en Fly:** el workflow de GitHub Actions del cron de Market llama primero a `/api/cron/bgg-sync` en la misma corrida, así que no añade despertares de la máquina. Como corre 2×/día, el servidor solo sincroniza si el último sync de colección tiene ≥20 h.
 
@@ -64,7 +64,7 @@ npm run db:push      # sync BGG local + local → Fly (unión + asserts; fail-cl
 
 `npm run db:upload` es alias deprecado de `db:push`.
 
-`db:push` sincroniza colección y partidas en local (incremental) antes de subir, porque Fly ya se sincroniza solo y un local desactualizado lo haría retroceder. Si el sync falla, aborta; `--skip-bgg-sync` lo omite.
+`db:push` sincroniza colección y partidas en local (completa) antes de subir, porque Fly ya se sincroniza solo y un local desactualizado lo haría retroceder. Si el sync falla, aborta; `--skip-bgg-sync` lo omite.
 
 ### Al volver a casa
 

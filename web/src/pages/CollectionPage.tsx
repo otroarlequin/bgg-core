@@ -4,7 +4,9 @@ import type { CollectionQueryParams } from "../api/types";
 import { CollapsiblePanel } from "../components/CollapsiblePanel";
 import { CollectionFilters } from "../components/CollectionFilters";
 import { GameCard } from "../components/GameCard";
+import { PageHeader } from "../components/PageHeader";
 import { CollectionGridSkeleton } from "../components/Skeleton";
+import { BoxIcon, FilterIcon } from "../components/icons";
 
 interface CollectionPageProps {
   filters: CollectionQueryParams;
@@ -30,10 +32,16 @@ export function CollectionPage({ filters, onChangeFilters }: CollectionPageProps
 
   return (
     <div className="space-y-4">
+      <PageHeader
+        title="Colección"
+        hint="Explora owned, wishlist y el resto de estados."
+        icon={<BoxIcon />}
+      />
       <CollapsiblePanel
         title="Filtros"
         defaultOpen={false}
         summary={filtersSummary(filters)}
+        icon={<FilterIcon />}
       >
         <CollectionFilters value={filters} onChange={onChangeFilters} />
       </CollapsiblePanel>

@@ -5,13 +5,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createActivityContext } from "../src/activities/context.js";
-import { runInsights } from "../src/activities/insights/index.js";
+import { runInsightsPlays } from "../src/activities/insights/index.js";
 import {
   fetchBrowseTop100,
   parseBrowseBoardgameHtml,
 } from "../src/bgg/browse-ranks.js";
 import type { CollectionEntry, Game, Play, PlayPlayer } from "../src/domain/types.js";
-import { buildTop100Section, queryInsights } from "../src/query/insights.js";
+import { queryInsightsGames } from "../src/query/insights-games.js";
+import { queryInsightsPlays } from "../src/query/insights-plays.js";
+import { buildTop100Section } from "../src/query/insights.js";
 import { createDatabase, createStorageService } from "../src/storage/index.js";
 import { setStoredBggUsername } from "../src/storage/repos/app-settings.js";
 import {
@@ -190,7 +192,7 @@ describe("collection status events", () => {
   });
 });
 
-describe("queryInsights", () => {
+describe("queryInsightsPlays legacy coverage", () => {
   it("builds yearly series, debuts, companions and weight", () => {
     const dir = mkdtempSync(join(tmpdir(), "bgg-insights-q-"));
     const db = createDatabase(join(dir, "test.db"));
@@ -269,7 +271,7 @@ describe("queryInsights", () => {
       },
     ]);
 
-    const all = queryInsights(db);
+    const all = queryInsightsPlays(db);
     expect(all.years).toEqual([2024, 2025]);
     expect(all.yearly[0]?.debuts).toBe(1);
     expect(all.yearly[1]?.debuts).toBe(1);
@@ -286,11 +288,16 @@ describe("queryInsights", () => {
     expect(all.curiosities.mostPlayed?.bggId).toBe(10);
     expect(all.curiosities.topMechanic?.name).toBe("Hand Management");
 
-    const y2025 = queryInsights(db, { year: 2025 });
+    const y2025 = queryInsightsPlays(db, { year: 2025 });
     expect(y2025.selectedYear).toBe(2025);
     expect(y2025.selected.plays).toBe(2);
     expect(y2025.selected.debuts).toHaveLength(1);
     expect(y2025.selected.debuts[0]?.bggId).toBe(20);
+    expect(y2025.selected.debuts[0]?.playCount).toBe(1);
+
+    const y2024 = queryInsightsPlays(db, { year: 2024 });
+    expect(y2024.selected.debuts[0]?.bggId).toBe(10);
+    expect(y2024.selected.debuts[0]?.playCount).toBe(1);
   });
 
   it("only computes wishlist-to-owned after a tracked sync transition", () => {
@@ -303,7 +310,7 @@ describe("queryInsights", () => {
     ]);
     recordCollectionStatusEvents(db, new Map(), "2026-01-01T00:00:00.000Z");
 
-    const afterBaseline = queryInsights(db);
+    const afterBaseline = queryInsightsPlays(db);
     expect(afterBaseline.selected.ownedThisPeriod).toHaveLength(0);
     expect(afterBaseline.selected.trackingSince).toBe("2026-01-01T00:00:00.000Z");
 
@@ -325,7 +332,7 @@ describe("queryInsights", () => {
       },
     ]);
 
-    const afterSync = queryInsights(db, { year: 2026 });
+    const afterSync = queryInsightsPlays(db, { year: 2026 });
     expect(afterSync.selected.ownedThisPeriod).toHaveLength(1);
     const transition = afterSync.selected.ownedThisPeriod[0]!;
     expect(transition.daysWishlistToOwned).toBeNull();
@@ -354,12 +361,12 @@ describe("queryInsights", () => {
     ]);
     recordCollectionStatusEvents(db, previous, "2026-03-03T00:00:00.000Z");
 
-    const result = queryInsights(db);
+    const result = queryInsightsPlays(db);
     expect(result.selected.ownedThisPeriod[0]?.daysWishlistToOwned).toBe(30);
   });
 });
 
-describe("runInsights top 100", () => {
+describe("runInsightsPlays top 100", () => {
   it("marks owned games on the mosaic and uses injected browse", async () => {
     const dir = mkdtempSync(join(tmpdir(), "bgg-insights-top-"));
     const db = createDatabase(join(dir, "test.db"));
@@ -376,7 +383,7 @@ describe("runInsights top 100", () => {
 
     const html = readFileSync(join(fixturesDir, "browse-boardgame.html"), "utf8");
     const ctx = createActivityContext({ db });
-    const result = await runInsights(
+    const result = await runInsightsPlays(
       { fetchBrowsePage: async () => html },
       ctx,
     );
@@ -392,5 +399,241 @@ describe("runInsights top 100", () => {
       "now",
     );
     expect(merged.owned).toBe(1);
+  });
+});
+
+describe("queryInsightsGames", () => {
+  it("summarizes owned bases, rankings, ratings and facets", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bgg-insights-games-"));
+    const db = createDatabase(join(dir, "test.db"));
+    const storage = createStorageService(db);
+
+    storage.games.upsertGame(
+      db,
+      game({
+        bggId: 10,
+        name: "Wingspan",
+        weight: 2.4,
+        playingTime: 70,
+        minPlayers: 1,
+        maxPlayers: 5,
+        yearPublished: 2019,
+        designers: ["Elizabeth Hargrave"],
+        publishers: ["Stonemaier Games"],
+        mechanics: ["Hand Management"],
+        categories: ["Animals"],
+        languageDependence: "No necessary in-game text",
+        bggRating: 8.1,
+        bggRank: 40,
+      }),
+    );
+    storage.games.upsertGame(
+      db,
+      game({
+        bggId: 20,
+        name: "Brass",
+        weight: 3.9,
+        playingTime: 120,
+        minPlayers: 2,
+        maxPlayers: 4,
+        yearPublished: 2018,
+        designers: ["Gavan Brown"],
+        bggRating: 8.6,
+        bggRank: 1,
+      }),
+    );
+    storage.collection.upsertCollectionEntries(storage.db, [
+      entry({
+        collId: 1,
+        bggId: 10,
+        name: "Wingspan",
+        own: true,
+        numPlays: 12,
+        personalRating: 9,
+        bggRating: 8.1,
+        bggRank: 40,
+      }),
+      entry({
+        collId: 2,
+        bggId: 20,
+        name: "Brass",
+        own: true,
+        numPlays: 0,
+        personalRating: 8,
+        bggRating: 8.6,
+        bggRank: 1,
+      }),
+      entry({
+        collId: 3,
+        bggId: 30,
+        name: "Wish",
+        wishlist: true,
+        numPlays: 0,
+      }),
+      entry({
+        collId: 4,
+        bggId: 40,
+        name: "Exp",
+        subtype: "boardgameexpansion",
+        own: true,
+      }),
+    ]);
+
+    const owned = queryInsightsGames(db);
+    expect(owned.overview.ownedBase).toBe(2);
+    expect(owned.overview.ownedExpansions).toBe(1);
+    expect(owned.overview.with10PlusPlays).toBe(1);
+    expect(owned.overview.playedPct).toBe(50);
+    expect(owned.overview.ratedPct).toBe(100);
+    expect(owned.rankings.inTop100).toBe(2);
+    expect(owned.rankings.highest?.bggId).toBe(20);
+    expect(owned.facets.designers[0]?.name).toBe("Elizabeth Hargrave");
+    expect(owned.ratings.disparities[0]?.bggId).toBe(10);
+    expect(owned.weightDuration.cells.flat().some((n) => n > 0)).toBe(true);
+
+    const withWish = queryInsightsGames(db, { scope: "owned-wishlist" });
+    expect(withWish.overview.ownedBase).toBe(3);
+  });
+});
+
+describe("queryInsightsPlays", () => {
+  it("builds overview, heatmap, h-index candidates and records", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bgg-insights-plays-"));
+    const db = createDatabase(join(dir, "test.db"));
+    const storage = createStorageService(db);
+    setStoredBggUsername(db, "santi");
+
+    storage.games.upsertGame(
+      db,
+      game({
+        bggId: 10,
+        name: "Wingspan",
+        weight: 2.4,
+        designers: ["Elizabeth Hargrave"],
+        mechanics: ["Hand Management"],
+        categories: ["Animals"],
+      }),
+    );
+    storage.games.upsertGame(
+      db,
+      game({
+        bggId: 20,
+        name: "Brass",
+        weight: 3.9,
+        designers: ["Gavan Brown"],
+      }),
+    );
+    storage.collection.upsertCollectionEntries(storage.db, [
+      entry({ collId: 1, bggId: 10, name: "Wingspan", own: true, numPlays: 2 }),
+    ]);
+
+    storage.plays.upsertPlays(storage.db, [
+      {
+        play: play({
+          playId: 1,
+          bggId: 10,
+          gameName: "Wingspan",
+          date: "2025-01-01",
+          length: 60,
+          location: "Casa",
+        }),
+        players: [player(1, "Santi", "santi", true), player(1, "Ana", "ana")],
+      },
+      {
+        play: play({
+          playId: 2,
+          bggId: 10,
+          gameName: "Wingspan",
+          date: "2025-01-02",
+          length: 90,
+          location: "Casa",
+        }),
+        players: [player(2, "Santi", "santi"), player(2, "Ana", "ana", true)],
+      },
+      {
+        play: play({
+          playId: 3,
+          bggId: 20,
+          gameName: "Brass",
+          date: "2025-01-10",
+          length: 120,
+          location: "Board Game Arena",
+        }),
+        players: [player(3, "Santi", "santi", true)],
+      },
+    ]);
+
+    const result = queryInsightsPlays(db, { to: "2025-01-10" });
+    expect(result.overview.totalPlays).toBe(3);
+    expect(result.heatmap.to).toBe("2025-01-10");
+    expect(result.overview.uniqueGames).toBe(2);
+    expect(result.overview.playedOnce).toBe(1);
+    expect(result.overview.notOwnedPct).toBeGreaterThan(0);
+    expect(result.heatmap.days.some((day) => day.playCount > 0)).toBe(true);
+    expect(result.weekdays.reduce((sum, day) => sum + day.plays, 0)).toBe(3);
+    expect(result.mostPlayed[0]?.bggId).toBe(10);
+    expect(result.players.companions[0]?.lastPlayed).toBe("2025-01-02");
+    expect(result.hIndexDetail.value).toBeGreaterThanOrEqual(1);
+    expect(result.records.bestStreak).toBe(2);
+    expect(result.records.longestDrought?.days).toBe(7);
+    expect(result.venue.virtual).toBe(1);
+    expect(result.venue.physical).toBe(2);
+    expect(result.facets.designers[0]?.name).toBe("Elizabeth Hargrave");
+  });
+
+  it("counts debut playCount only inside the selected year", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bgg-insights-debuts-"));
+    const db = createDatabase(join(dir, "test.db"));
+    const storage = createStorageService(db);
+    storage.plays.upsertPlays(storage.db, [
+      {
+        play: play({
+          playId: 1,
+          bggId: 10,
+          gameName: "Wingspan",
+          date: "2024-05-01",
+        }),
+        players: [],
+      },
+      {
+        play: play({
+          playId: 2,
+          bggId: 10,
+          gameName: "Wingspan",
+          date: "2025-02-01",
+        }),
+        players: [],
+      },
+    ]);
+
+    const y2024 = queryInsightsPlays(db, { year: 2024, to: "2024-12-31" });
+    expect(y2024.selected.debuts).toHaveLength(1);
+    expect(y2024.selected.debuts[0]?.playCount).toBe(1);
+  });
+});
+
+describe("GET /api/insights/plays to", () => {
+  it("rejects a calendar day that does not exist", async () => {
+    const { insightsRoutes } = await import("../src/api/routes/insights.js");
+    const res = await insightsRoutes.request("/plays?to=2026-13-40");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ message: "to inválido" });
+  });
+});
+
+describe("todayIso app timezone", () => {
+  it("uses America/Bogota instead of UTC near midnight", async () => {
+    const { todayIso } = await import("../src/query/insights-shared.js");
+    expect(todayIso(new Date("2026-01-01T02:00:00.000Z"))).toBe("2025-12-31");
+  });
+
+  it("defaults play calendar to the app timezone day", async () => {
+    const { todayIso } = await import("../src/query/insights-shared.js");
+    const { queryPlayCalendar } = await import("../src/query/play-calendar.js");
+    const dir = mkdtempSync(join(tmpdir(), "bgg-calendar-tz-"));
+    const db = createDatabase(join(dir, "test.db"));
+    const cal = queryPlayCalendar(db);
+    expect(cal.to).toBe(todayIso());
+    db.close();
   });
 });

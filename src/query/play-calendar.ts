@@ -1,5 +1,7 @@
 import type { Db } from "../storage/database.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { SQL_JOIN_COLLECTION_FOR_PLAY } from "../storage/sql-utils.js";
+import { todayIso } from "./insights-shared.js";
 
 export interface PlayCalendarParams {
   from?: string;
@@ -40,8 +42,8 @@ function addDays(iso: string, delta: number): string {
 }
 
 function defaultRange(): { from: string; to: string } {
-  const to = isoDate(new Date());
-  const fromDate = new Date();
+  const to = todayIso();
+  const fromDate = new Date(`${to}T12:00:00Z`);
   fromDate.setUTCFullYear(fromDate.getUTCFullYear() - 1);
   return { from: isoDate(fromDate), to };
 }
@@ -128,7 +130,7 @@ export function queryPlaysOnDate(
          COALESCE(g.thumbnail_url, ce.thumbnail_url) AS thumbnail_url
        FROM plays p
        LEFT JOIN games g ON g.bgg_id = p.bgg_id
-       LEFT JOIN collection_entries ce ON ce.bgg_id = p.bgg_id
+       ${SQL_JOIN_COLLECTION_FOR_PLAY}
        WHERE p.date = ?
        ORDER BY p.play_id DESC`,
     )

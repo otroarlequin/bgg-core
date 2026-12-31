@@ -10,8 +10,15 @@ interface DuelSessionRow {
   winner_bgg_id: number | null;
   remaining_bgg_ids: string;
   filters_json: string | null;
+  pending_a_bgg_id: number | null;
+  pending_b_bgg_id: number | null;
   started_at: string;
   completed_at: string | null;
+}
+
+export interface PendingDuelPair {
+  candidateABggId: number;
+  candidateBBggId: number;
 }
 
 interface DuelRoundRow {
@@ -95,7 +102,8 @@ export function completeDuelSession(
 ): void {
   db.prepare(
     `UPDATE duel_sessions
-     SET status = 'completed', winner_bgg_id = ?, completed_at = ?, remaining_bgg_ids = '[]'
+     SET status = 'completed', winner_bgg_id = ?, completed_at = ?, remaining_bgg_ids = '[]',
+         pending_a_bgg_id = NULL, pending_b_bgg_id = NULL
      WHERE id = ?`,
   ).run(winnerBggId, completedAt, sessionId);
 }
@@ -104,7 +112,8 @@ export function completeDuelSession(
 export function abandonDuelSession(db: Db, sessionId: number, completedAt: string): void {
   db.prepare(
     `UPDATE duel_sessions
-     SET status = 'completed', winner_bgg_id = NULL, completed_at = ?, remaining_bgg_ids = '[]'
+     SET status = 'completed', winner_bgg_id = NULL, completed_at = ?, remaining_bgg_ids = '[]',
+         pending_a_bgg_id = NULL, pending_b_bgg_id = NULL
      WHERE id = ? AND status = 'active'`,
   ).run(completedAt, sessionId);
 }
@@ -165,4 +174,43 @@ export function getActiveDuelSession(db: Db): DuelSession | null {
     .prepare("SELECT * FROM duel_sessions WHERE status = 'active' ORDER BY id DESC LIMIT 1")
     .get() as DuelSessionRow | undefined;
   return row ? mapSession(row) : null;
+}
+
+export function getPendingDuelPair(
+  db: Db,
+  sessionId: number,
+): PendingDuelPair | null {
+  const row = db
+    .prepare(
+      `SELECT pending_a_bgg_id, pending_b_bgg_id
+       FROM duel_sessions WHERE id = ?`,
+    )
+    .get(sessionId) as
+    | { pending_a_bgg_id: number | null; pending_b_bgg_id: number | null }
+    | undefined;
+  if (row?.pending_a_bgg_id == null || row.pending_b_bgg_id == null) return null;
+  return {
+    candidateABggId: row.pending_a_bgg_id,
+    candidateBBggId: row.pending_b_bgg_id,
+  };
+}
+
+export function setPendingDuelPair(
+  db: Db,
+  sessionId: number,
+  pair: PendingDuelPair,
+): void {
+  db.prepare(
+    `UPDATE duel_sessions
+     SET pending_a_bgg_id = ?, pending_b_bgg_id = ?
+     WHERE id = ?`,
+  ).run(pair.candidateABggId, pair.candidateBBggId, sessionId);
+}
+
+export function clearPendingDuelPair(db: Db, sessionId: number): void {
+  db.prepare(
+    `UPDATE duel_sessions
+     SET pending_a_bgg_id = NULL, pending_b_bgg_id = NULL
+     WHERE id = ?`,
+  ).run(sessionId);
 }

@@ -21,6 +21,9 @@ const PlaysPage = lazy(() =>
 const ActivitiesPage = lazy(() =>
   import("./pages/ActivitiesPage").then((m) => ({ default: m.ActivitiesPage })),
 );
+const InsightsPage = lazy(() =>
+  import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+);
 const CommandsPage = lazy(() =>
   import("./pages/CommandsPage").then((m) => ({ default: m.CommandsPage })),
 );
@@ -33,6 +36,7 @@ type TabId =
   | "collection"
   | "plays"
   | "activities"
+  | "insights"
   | "commands"
   | "settings";
 
@@ -77,6 +81,7 @@ export default function App({ mode = "personal" }: { mode?: AppMode }) {
     { id: "collection", label: "Colección" },
     { id: "plays", label: "Partidas" },
     { id: "activities", label: "Actividades" },
+    { id: "insights", label: "Insights" },
     ...(commandsVisible
       ? [{ id: "commands" as const, label: "Comandos" }]
       : []),
@@ -129,7 +134,9 @@ export default function App({ mode = "personal" }: { mode?: AppMode }) {
                 {tab.label}
               </button>
             ))}
-            <MarketAlertsBell onOpenMarketActivity={goToMarketActivity} />
+            {isProfile ? null : (
+              <MarketAlertsBell onOpenMarketActivity={goToMarketActivity} />
+            )}
             <button
               type="button"
               onClick={() => setActiveTab("settings")}
@@ -166,6 +173,7 @@ export default function App({ mode = "personal" }: { mode?: AppMode }) {
               onConsumedInitialFocus={() => setActivitiesFocus(null)}
             />
           ) : null}
+          {activeTab === "insights" ? <InsightsPage /> : null}
           {activeTab === "commands" && commandsVisible ? <CommandsPage /> : null}
           {activeTab === "settings" ? <SettingsPage mode={mode} /> : null}
         </Suspense>

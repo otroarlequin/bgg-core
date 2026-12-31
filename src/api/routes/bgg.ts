@@ -8,6 +8,7 @@ import {
 import { loadConfig, requireBggToken } from "../../config/index.js";
 import { getDb } from "../context.js";
 import { getCollectionEntryByBggId } from "../../storage/repos/collection.js";
+import { parsePositiveInt } from "../http-security.js";
 
 export const bggRoutes = new Hono();
 
@@ -37,8 +38,8 @@ bggRoutes.get("/search", async (c) => {
 });
 
 bggRoutes.get("/thing/:id", async (c) => {
-  const bggId = Number(c.req.param("id"));
-  if (!Number.isFinite(bggId)) {
+  const bggId = parsePositiveInt(c.req.param("id"));
+  if (bggId == null) {
     return c.json({ message: "ID inválido" }, 400);
   }
   try {

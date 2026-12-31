@@ -8,15 +8,29 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Removed
+- Actividad **Insights** del hub de Actividades: pasa a pestaña propia.
 - **Ferretería Ibermadrid** como adaptador directo de Wishlist × tiendas (catálogo PrestaShop, fixtures, checkbox). El origen `ferreteriaibermadrid.es` está detrás de un desafío JS de Cloudflare también desde IP doméstica.
 
 ### Fixed
+- **API personal en producción:** no arranca si falta `APP_PASSWORD`. Basic Auth recorta espacios, limita intentos fallidos por IP y compara secretos en tiempo constante.
+- **`/api/health`:** deja de exponer `dbPath`, `collectionCount` y `playsCount`.
+- **Proxy de imágenes:** solo HTTPS a hosts BGG, sin redirects, tope 8 MB y tipo comprobado por bytes.
+- **Sync completa:** borra de SQLite lo que BGG ya no lista; aborta si BGG devuelve colección o partidas vacías y hay datos locales. Un snapshot de partidas incompleto no borra.
+- **Reconcile SQLite:** `db:pull` / `db:push` hacen checkpoint WAL y copian `-wal`/`-shm` si hace falta.
+- **Colección / partidas / shelf:** una fila canónica por juego evita duplicados cuando hay wishlist local sintética.
+- **Profile:** IDs de sesión y rutas de DB validados; cookie `Secure` en HTTPS; admin con rate limit; la UI ya no guarda la password admin en `sessionStorage`.
+- **Tema:** `theme-boot.js` aplica `data-theme` antes del primer paint.
+- **Insights:** fechas en zona `America/Bogota`; `to` valida día real (`YYYY-MM-DD`).
 - **Wishlist × tiendas (Mathom / Maldito):** las búsquedas van con cabeceras de navegador (UA Chrome actual, `Accept`/`Referer`/`Origin`, cookies de sesión pública, timeout y reintentos). Ajax PrestaShop cae a la página HTML de búsqueda si Cloudflare/WAF bloquea el XHR. Un 403 o `fetch failed` de una tienda sigue sin abortar el scan. Cloudflare JS challenge en IPs de datacenter (p. ej. Fly) puede seguir bloqueando; en IP doméstica las mismas cabeceras suelen bastar.
 - **Colección tras sync Fly:** títulos que salían como «Unknown» (juegos nuevos / aún no enriquecidos con `/thing`). El XML de colección de BGG trae el nombre como texto (`#text`), no como atributo `value`; el mapper ahora lee ambas formas. El próximo sync hace fetch completo si quedan placeholders, y la UI no deja que un `games.name` «Unknown» tape el título de colección.
 - **Wishlist × tiendas:** un juego base ya no se empareja con su expansión («Galileo Galilei» ≠ «… - Luna Expansion») ni una expansión con el juego base solo («Ironwood: Steel & Spirit» ≠ «Ironwood»), en todas las tiendas. «4th» y «Fourth» cuentan como la misma edición.
 - Workflow **Market price watches cron**: wake de `/api/health` antes del POST, reintentos en 502/503 y cuerpo HTTP visible en fallos (evita exit 22 por cold start de Fly).
 
 ### Added
+- Pestaña **Insights** (Juegos / Partidas): KPIs de owned, estado de colección, peso/duración/año/idioma, rankings y facetas; overview de partidas, heatmap, rachas, ranking de compañeros 1-2-3 e iconos. API `GET /api/insights/games` y `GET /api/insights/plays`. `GET /api/activities/insights` se mantiene y equivale al panel Partidas. Juegos trabaja solo con owned.
+- **Partidas:** filtros por ganador, ubicación y diseñador; `GET /api/plays/facets`.
+- Cabeceras de seguridad (CSP, HSTS en producción, `X-Frame-Options`) y CORS sin comodines.
+- Tests de regresión (`tests/must-fix.test.ts`) para snapshot WAL, sync completa, facetas y sesiones Profile.
 - **Wishlist × tiendas: Ludonauta** (comparador ES). Busca el juego en `GET /buscar/{q}` y lee la tabla pública `#juegos-mesas-tiendas`; cada oferta se muestra agrupada por tienda/país (Amazon, Mathom, Ferretería Ibermadrid vía Awin, etc.). No hay JSON API; no se consulta ferreteriaibermadrid.es ni se resuelve Cloudflare. Mathom y Maldito Games siguen como fuentes directas.
 - **Wishlist × tiendas: Mathom, Ferretería Ibermadrid y Maldito Games** (España, EUR). El catálogo de tiendas lleva país ISO (`US` / `ES`); la UI agrupa el selector y etiqueta cada oferta por país.
 - **Wishlist × tiendas: Noble Knight** como tercera tienda (API de búsqueda Zoovu). Muestra la condición de cada copia (Nuevo / Sellado / Usado + grado NK, p. ej. `VG+/NM`); el precio es el de la copia más barata en stock y el resto aparece como «Otras copias». Solo juegos (descarta playmats, inserts, fundas y bundles).
@@ -27,6 +41,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Script `npm run fly:cost` para estimar coste de máquinas Fly.
 
 ### Changed
+- Sync BGG de UI, cron Fly y `db:push`: **completa por defecto**. En CLI, `--incremental` pide solo cambios.
+- **UI:** cabeceras con icono, filtros agrupados y cards más legibles en Resumen, Colección, Partidas, Comandos, Configuración y actividades (incluido el layout de filtros de Shelf of shame).
+- Duelo: el par pendiente se persiste en SQLite si se pierde la RAM del proceso.
 - Fly `bgg-core`: `auto_stop_machines = 'suspend'` (sigue `min_machines_running = 0`) para cold starts más rápidos desde el móvil.
 - `npm run db:push` sincroniza colección y partidas en local antes de subir (evita que un local desactualizado haga retroceder Fly); aborta si falla, `--skip-bgg-sync` lo omite.
 - **Wishlist × BGG Market:** caché al entrar (`action: "status"`), botón «Actualizar Market» aparte de filtros; notificaciones solo por alertas de precio (watches), no por cada listing; cards con «Alerta +/✎» y scroll a ofertas desde campana/watches.

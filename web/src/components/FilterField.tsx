@@ -1,3 +1,6 @@
+export const filterControlClass =
+  "h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-sm text-ink";
+
 function FilterClearButton({ onClick }: { onClick: () => void }) {
   return (
     <button
@@ -11,7 +14,7 @@ function FilterClearButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function FilterLabel({
+export function FilterLabel({
   label,
   showClear,
   onClear,
@@ -21,15 +24,12 @@ function FilterLabel({
   onClear?: () => void;
 }) {
   return (
-    <div className="mb-1 flex items-center justify-between text-muted">
-      <span>{label}</span>
+    <div className="mb-1 flex h-4 items-center justify-between gap-2 text-xs text-muted">
+      <span className="truncate">{label}</span>
       {showClear && onClear ? <FilterClearButton onClick={onClear} /> : null}
     </div>
   );
 }
-
-const controlClass =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 text-ink";
 
 export function FilterSelect({
   label,
@@ -45,23 +45,25 @@ export function FilterSelect({
   placeholder?: string;
 }) {
   return (
-    <label className="text-sm text-ink-soft">
+    <label className="block text-sm text-ink-soft">
       <FilterLabel
         label={label}
         showClear={Boolean(value)}
         onClear={() => onChange(undefined)}
       />
       <select
-        className={controlClass}
+        className={filterControlClass}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || undefined)}
       >
         <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
+        {(value && !options.includes(value) ? [value, ...options] : options).map(
+          (option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ),
+        )}
       </select>
     </label>
   );
@@ -90,7 +92,7 @@ export function MultiFilterSelect({
         onClear={() => onChange([])}
       />
       <select
-        className={controlClass}
+        className={filterControlClass}
         value=""
         disabled={available.length === 0}
         onChange={(e) => {
@@ -108,11 +110,11 @@ export function MultiFilterSelect({
         ))}
       </select>
       {values.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-2">
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {values.map((value) => (
             <li
               key={value}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-1 text-xs text-ink-soft"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-ink-soft"
             >
               <span>{value}</span>
               <button
@@ -136,14 +138,20 @@ export function FilterNumberInput({
   value,
   onChange,
   min = 0,
+  max,
+  step,
+  placeholder = "Todos",
 }: {
   label: string;
   value?: number;
   onChange: (next: number | undefined) => void;
   min?: number;
+  max?: number;
+  step?: number;
+  placeholder?: string;
 }) {
   return (
-    <label className="text-sm text-ink-soft">
+    <label className="block text-sm text-ink-soft">
       <FilterLabel
         label={label}
         showClear={value != null}
@@ -152,7 +160,10 @@ export function FilterNumberInput({
       <input
         type="number"
         min={min}
-        className={controlClass}
+        max={max}
+        step={step}
+        placeholder={placeholder}
+        className={filterControlClass}
         value={value ?? ""}
         onChange={(e) =>
           onChange(e.target.value ? Number(e.target.value) : undefined)

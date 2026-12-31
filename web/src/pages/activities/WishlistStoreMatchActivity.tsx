@@ -8,6 +8,8 @@ import type {
   WishlistStoreMatchResult,
 } from "../../api/types";
 import { BggLink } from "../../components/BggLink";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
+import { StoreIcon, TagIcon } from "../../components/icons";
 
 const STORE_CATALOG: Array<{
   id: StoreId;
@@ -203,21 +205,11 @@ export function WishlistStoreMatchActivity() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-ink">
-          Wishlist × tiendas
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          Busca en vivo cada juego de tu wishlist. Ludonauta compara tiendas
-          españolas (Amazon, Mathom, Ferretería Ibermadrid vía afiliado, y
-          otras) sin consultar ferreteriaibermadrid.es. Mathom y Maldito Games
-          también se pueden consultar directo. Estados Unidos: Game Nerdz,
-          Miniature Market, Noble Knight. Noble Knight vende copias usadas
-          graduadas: se muestra la condición de cada copia y el precio es el de
-          la más barata. Uso personal: rate limit + caché ~24h. Los resultados
-          pueden desactualizarse.
-        </p>
-      </div>
+      <PageHeader
+        title="Wishlist × tiendas"
+        hint="Busca en vivo cada juego de tu wishlist. Ludonauta compara tiendas españolas (Amazon, Mathom, Ferretería Ibermadrid vía afiliado, y otras) sin consultar ferreteriaibermadrid.es. Mathom y Maldito Games también se pueden consultar directo. Estados Unidos: Game Nerdz, Miniature Market, Noble Knight. Noble Knight vende copias usadas graduadas: se muestra la condición de cada copia y el precio es el de la más barata. Uso personal: rate limit + caché ~24h. Los resultados pueden desactualizarse."
+        icon={<StoreIcon />}
+      />
 
       <div className="rounded-xl border border-border bg-surface-raised/60 p-4 space-y-4">
         <div className="space-y-3">
@@ -323,9 +315,10 @@ export function WishlistStoreMatchActivity() {
           ) : null}
 
           <section className="space-y-3">
-            <h3 className="text-lg font-semibold text-ink">
-              Coincidencias ({result.matches.length})
-            </h3>
+            <SectionTitle
+              title={`Coincidencias (${result.matches.length})`}
+              icon={<TagIcon />}
+            />
             {result.matches.length === 0 ? (
               <p className="text-sm text-muted">Ninguna coincidencia fuerte.</p>
             ) : (

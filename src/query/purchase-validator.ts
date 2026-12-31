@@ -1,10 +1,8 @@
 import type { Game } from "../domain/types.js";
 import type { Db } from "../storage/database.js";
 import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
-import {
-  decodeHtmlEntities,
-  decodeHtmlEntitiesList,
-} from "../utils/html-entities.js";
+import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { parseDecodedJsonArray as parseJsonArray } from "../utils/json-array.js";
 
 export type MatchFacet =
   | "designer"
@@ -125,18 +123,6 @@ interface UniverseRow {
   image_url: string | null;
   bgg_rating: number | null;
   bgg_rank: number | null;
-}
-
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed)
-      ? decodeHtmlEntitiesList(parsed.map(String))
-      : [];
-  } catch {
-    return [];
-  }
 }
 
 function normalizeToken(value: string): string {

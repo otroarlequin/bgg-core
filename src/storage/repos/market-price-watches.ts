@@ -2,6 +2,8 @@ import type { Db } from "../database.js";
 
 export const MAX_MARKET_PRICE_WATCHES = 40;
 export const DEFAULT_TOLERANCE_PCT = 10;
+export const MAX_WATCH_PRICE = 100_000;
+const ALLOWED_CURRENCIES = new Set(["USD", "EUR", "CAD", "GBP"]);
 
 export interface MarketPriceWatch {
   bggId: number;
@@ -135,6 +137,16 @@ export function upsertMarketPriceWatch(
   },
 ): MarketPriceWatch {
   ensureMarketPriceWatchesTable(db);
+  if (!Number.isInteger(input.bggId) || input.bggId <= 0) {
+    throw new Error("bggId inválido");
+  }
+  if (
+    !Number.isFinite(input.maxPrice) ||
+    input.maxPrice <= 0 ||
+    input.maxPrice > MAX_WATCH_PRICE
+  ) {
+    throw new Error(`maxPrice debe ser un número entre 0 y ${MAX_WATCH_PRICE}`);
+  }
   const existing = getMarketPriceWatch(db, input.bggId);
   if (!existing && countMarketPriceWatches(db) >= MAX_MARKET_PRICE_WATCHES) {
     throw new Error(
@@ -144,7 +156,13 @@ export function upsertMarketPriceWatch(
 
   const now = new Date().toISOString();
   const tolerancePct = input.tolerancePct ?? existing?.tolerancePct ?? DEFAULT_TOLERANCE_PCT;
+  if (!Number.isFinite(tolerancePct) || tolerancePct < 0 || tolerancePct > 100) {
+    throw new Error("tolerancePct debe estar entre 0 y 100");
+  }
   const currency = (input.currency ?? existing?.currency ?? "USD").trim().toUpperCase();
+  if (!ALLOWED_CURRENCIES.has(currency)) {
+    throw new Error("Moneda no permitida");
+  }
   const enabled = input.enabled ?? existing?.enabled ?? true;
   const createdAt = existing?.createdAt ?? now;
 

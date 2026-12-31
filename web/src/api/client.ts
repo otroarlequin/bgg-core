@@ -7,6 +7,7 @@ import type {
   DuelPoolFilters,
   PlayItem,
   PlayStats,
+  PlayFacets,
   PlaysQueryParams,
   PurchaseValidatorOutput,
   GameCompareOutput,
@@ -21,7 +22,9 @@ import type {
   HotnessScoutResult,
   WishlistStoreMatchResult,
   WishlistMarketResult,
-  InsightsResult,
+  InsightsGamesResult,
+  InsightsGamesScope,
+  InsightsPlaysResult,
   MarketSortBy,
   MarketPriceWatch,
   MarketWatchWishlistOption,
@@ -143,6 +146,12 @@ export function fetchPlayStats(
   params: PlaysQueryParams = {},
 ): Promise<PlayStats> {
   return fetchJson(`/api/plays/stats${toQuery(params)}`);
+}
+
+export function fetchPlayFacets(
+  params: PlaysQueryParams = {},
+): Promise<PlayFacets> {
+  return fetchJson(`/api/plays/facets${toQuery(params)}`);
 }
 
 export function searchBgg(
@@ -268,8 +277,17 @@ export function fetchHotnessScout(params: {
   return fetchJson(`/api/activities/hotness-scout${toQuery(params)}`);
 }
 
-export function fetchInsights(params: { year?: number } = {}): Promise<InsightsResult> {
-  return fetchJson(`/api/activities/insights${toQuery(params)}`);
+export function fetchInsightsGames(params: {
+  scope?: InsightsGamesScope;
+} = {}): Promise<InsightsGamesResult> {
+  return fetchJson(`/api/insights/games${toQuery(params)}`);
+}
+
+export function fetchInsightsPlays(params: {
+  year?: number;
+  to?: string;
+} = {}): Promise<InsightsPlaysResult> {
+  return fetchJson(`/api/insights/plays${toQuery(params)}`);
 }
 
 export function postWishlistStoreMatch(body: {

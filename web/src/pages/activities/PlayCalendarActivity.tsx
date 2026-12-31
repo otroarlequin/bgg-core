@@ -2,6 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchPlayCalendar, fetchPlays } from "../../api/client";
 import type { PlayCalendarResult, PlayItem, PlayPlayer } from "../../api/types";
 import { BggLink } from "../../components/BggLink";
+import { DateField } from "../../components/DateField";
+import { PageHeader } from "../../components/PageHeader";
+import { StatCard } from "../../components/StatCard";
+import {
+  CalendarIcon,
+  FlameIcon,
+  PlayIcon,
+  TrophyIcon,
+} from "../../components/icons";
+import { isoMonthsAgo, isoToday } from "../../dates";
 
 const WEEKDAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"] as const;
 const MONTH_SHORT = [
@@ -18,25 +28,6 @@ const MONTH_SHORT = [
   "nov",
   "dic",
 ] as const;
-
-function formatLocalIso(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function isoToday(): string {
-  return formatLocalIso(new Date());
-}
-
-/** Restar meses en calendario local (evita desfaces UTC). */
-function isoMonthsAgo(months: number): string {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  d.setMonth(d.getMonth() - months);
-  return formatLocalIso(d);
-}
 
 const RANGE_PRESETS = [
   { id: "1m", label: "Último mes", months: 1 },
@@ -252,13 +243,11 @@ export function PlayCalendarActivity() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Calendario / rachas</h2>
-        <p className="mt-1 text-sm text-muted">
-          Partidas por día en el rango elegido. Pulsa un día para ver el detalle
-          (jugadores, lugar, comentarios).
-        </p>
-      </div>
+      <PageHeader
+        title="Calendario / rachas"
+        hint="Partidas por día en el rango elegido. Pulsa un día para ver el detalle (jugadores, lugar, comentarios)."
+        icon={<CalendarIcon />}
+      />
 
       {error ? (
         <p className="rounded-xl border border-red-900 bg-red-950/40 p-4 text-red-200">
@@ -267,9 +256,12 @@ export function PlayCalendarActivity() {
       ) : null}
 
       <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-dim">
-          Periodo
-        </p>
+        <div className="mb-3 flex items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+            <CalendarIcon />
+          </span>
+          <p className="text-sm font-semibold text-ink">Periodo</p>
+        </div>
         <div className="mb-3 flex flex-wrap gap-2">
           {RANGE_PRESETS.map((preset) => {
             const active = activePresetId === preset.id;
@@ -291,24 +283,22 @@ export function PlayCalendarActivity() {
           })}
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">Desde</span>
-            <input
-              type="date"
-              value={fromInput}
-              onChange={(e) => setFromInput(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-2"
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">Hasta</span>
-            <input
-              type="date"
-              value={toInput}
-              onChange={(e) => setToInput(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-2"
-            />
-          </label>
+          <DateField
+            label="Desde"
+            value={fromInput}
+            max={toInput || undefined}
+            disabled={loading || refreshing}
+            onChange={setFromInput}
+            className="min-w-[12.5rem]"
+          />
+          <DateField
+            label="Hasta"
+            value={toInput}
+            min={fromInput || undefined}
+            disabled={loading || refreshing}
+            onChange={setToInput}
+            className="min-w-[12.5rem]"
+          />
           <button
             type="button"
             onClick={applyRange}
@@ -327,13 +317,26 @@ export function PlayCalendarActivity() {
           className={`space-y-6 transition-opacity ${refreshing ? "opacity-60" : "opacity-100"}`}
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Racha actual" value={String(calendar.currentStreak)} />
-            <Stat label="Mejor racha" value={String(calendar.bestStreak)} />
-            <Stat
-              label="Días con partida"
-              value={String(calendar.daysWithPlays)}
+            <StatCard
+              label="Racha actual"
+              value={`${calendar.currentStreak} D`}
+              icon={<FlameIcon />}
             />
-            <Stat label="Partidas" value={String(calendar.totalPlays)} />
+            <StatCard
+              label="Mejor racha"
+              value={`${calendar.bestStreak} D`}
+              icon={<TrophyIcon />}
+            />
+            <StatCard
+              label="Días con partida"
+              value={`${calendar.daysWithPlays} D`}
+              icon={<CalendarIcon />}
+            />
+            <StatCard
+              label="Partidas"
+              value={calendar.totalPlays}
+              icon={<PlayIcon />}
+            />
           </div>
 
           <div className="rounded-xl border border-border bg-surface-raised/40 p-3 sm:p-4">
@@ -582,13 +585,3 @@ export function PlayCalendarActivity() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface/50 px-3 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-dim">
-        {label}
-      </p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-accent">{value}</p>
-    </div>
-  );
-}

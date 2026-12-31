@@ -66,7 +66,27 @@ export async function syncCollection(
 
   const entries = [...baseGames, ...expansions];
   const previousFlags = listAggregatedCollectionFlags(storage.db);
+  const fullSnapshot = !(incremental && previous?.lastSyncedAt);
+  if (fullSnapshot && entries.length === 0) {
+    const localReal = storage.db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM collection_entries WHERE coll_id > 0",
+      )
+      .get() as { n: number };
+    if (localReal.n > 0) {
+      throw new Error(
+        "BGG devolvió una colección vacía; no se borró la ludoteca local.",
+      );
+    }
+  }
   const count = storage.collection.upsertCollectionEntries(storage.db, entries);
+  if (fullSnapshot) {
+    storage.collection.deleteCollectionEntriesNotInSnapshot(
+      storage.db,
+      entries.map((entry) => entry.collId),
+    );
+  }
+  storage.collection.deleteReplacedSyntheticCollectionEntries(storage.db);
   recordCollectionStatusEvents(storage.db, previousFlags);
 
   storage.syncState.setSyncState(

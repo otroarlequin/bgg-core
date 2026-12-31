@@ -9,10 +9,18 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { createDatabase, type Db } from "../storage/database.js";
+import { setStoredBggUsername } from "../storage/repos/app-settings.js";
 
 export const PROFILE_SESSION_COOKIE = "bgg_profile_sid";
+
+/** randomBytes(24).toString("hex") — never a path segment from the client. */
+const SESSION_ID_RE = /^[a-f0-9]{48}$/;
+
+export function isProfileSessionId(id: string): boolean {
+  return SESSION_ID_RE.test(id);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -76,7 +84,23 @@ function sessionsRoot(): string {
 }
 
 function metaPath(id: string): string {
+  if (!isProfileSessionId(id)) {
+    throw new Error("id de sesión inválido");
+  }
   return join(sessionsRoot(), `${id}.meta.json`);
+}
+
+/** Session sqlite files live as a single filename inside the sessions directory. */
+function isSessionDataFile(dbPath: string): boolean {
+  if (typeof dbPath !== "string" || dbPath.length === 0 || dbPath.length > 512) {
+    return false;
+  }
+  const root = resolve(sessionsRoot());
+  const abs = resolve(dbPath);
+  const rel = relative(root, abs);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+  if (rel.includes("/") || rel.includes("\\")) return false;
+  return rel.endsWith(".db");
 }
 
 function writeSessionMeta(session: ProfileSession): void {
@@ -110,6 +134,7 @@ function listSessionMetas(): ProfileSession[] {
   for (const name of readdirSync(root)) {
     if (!name.endsWith(".meta.json")) continue;
     const id = name.slice(0, -".meta.json".length);
+    if (!isProfileSessionId(id)) continue;
     const meta = readSessionMeta(id);
     if (meta) out.push(meta);
   }
@@ -119,6 +144,13 @@ function listSessionMetas(): ProfileSession[] {
 function pruneRateBucket(bucket: RateBucket, windowMs: number): void {
   const cutoff = Date.now() - windowMs;
   bucket.timestamps = bucket.timestamps.filter((t) => t >= cutoff);
+}
+
+function pruneCreatesByIp(windowMs: number): void {
+  for (const [key, bucket] of createsByIp) {
+    pruneRateBucket(bucket, windowMs);
+    if (bucket.timestamps.length === 0) createsByIp.delete(key);
+  }
 }
 
 function dbByteSize(dbPath: string): number | null {
@@ -132,12 +164,13 @@ function dbByteSize(dbPath: string): number | null {
 
 export function assertCanCreateSession(ip: string): void {
   const key = ip || "unknown";
+  const windowMs = 60 * 60 * 1000;
+  pruneCreatesByIp(windowMs);
   let bucket = createsByIp.get(key);
   if (!bucket) {
     bucket = { timestamps: [] };
     createsByIp.set(key, bucket);
   }
-  pruneRateBucket(bucket, 60 * 60 * 1000);
   if (bucket.timestamps.length >= MAX_CREATES_PER_IP_HOUR) {
     throw new Error(
       `Límite de sesiones por hora alcanzado (${MAX_CREATES_PER_IP_HOUR}). Prueba más tarde.`,
@@ -155,9 +188,16 @@ export function getMaxSessions(): number {
   return MAX_SESSIONS_GLOBAL;
 }
 
-export function createProfileSession(username: string): ProfileSession {
+export function createProfileSession(
+  username: string,
+  options: { replaceSessionId?: string } = {},
+): ProfileSession {
   purgeExpiredSessions();
-  if (activeSessionCount() >= MAX_SESSIONS_GLOBAL) {
+  const replacing =
+    options.replaceSessionId && peekProfileSession(options.replaceSessionId)
+      ? 1
+      : 0;
+  if (activeSessionCount() - replacing >= MAX_SESSIONS_GLOBAL) {
     throw new Error(PROFILE_SERVER_FULL_MESSAGE);
   }
 
@@ -167,7 +207,9 @@ export function createProfileSession(username: string): ProfileSession {
     .slice(0, 40);
   const hash = createHash("sha256").update(id).digest("hex").slice(0, 12);
   const dbPath = join(sessionsRoot(), `${safeUser}-${hash}.db`);
-  createDatabase(dbPath);
+  const db = createDatabase(dbPath);
+  setStoredBggUsername(db, username);
+  db.close();
   const now = Date.now();
   const session: ProfileSession = {
     id,
@@ -189,8 +231,13 @@ export function createProfileSession(username: string): ProfileSession {
  * Resolve session by id. Reloads from disk after process/machine restart.
  */
 export function getProfileSession(id: string): ProfileSession | null {
+  if (!isProfileSessionId(id)) return null;
   let session = sessions.get(id) ?? readSessionMeta(id);
-  if (!session) return null;
+  if (!session || session.id !== id) return null;
+  if (!isSessionDataFile(session.dbPath)) {
+    sessions.delete(id);
+    return null;
+  }
 
   if (!existsSync(session.dbPath)) {
     destroyProfileSession(id);
@@ -210,14 +257,18 @@ export function getProfileSession(id: string): ProfileSession | null {
 
 /** Peek without touching lastAccess (for admin list). */
 export function peekProfileSession(id: string): ProfileSession | null {
+  if (!isProfileSessionId(id)) return null;
   const session = sessions.get(id) ?? readSessionMeta(id);
-  if (!session) return null;
+  if (!session || session.id !== id || !isSessionDataFile(session.dbPath)) return null;
   if (!existsSync(session.dbPath)) return null;
   if (Date.now() - session.lastAccessAt > PROFILE_SESSION_TTL_MS) return null;
   return session;
 }
 
 export function getSessionDb(session: ProfileSession): Db {
+  if (!isProfileSessionId(session.id) || !isSessionDataFile(session.dbPath)) {
+    throw new Error("sesión inválida");
+  }
   let db = openDbs.get(session.id);
   if (!db) {
     db = createDatabase(session.dbPath);
@@ -235,8 +286,9 @@ export function updateSessionSyncMeta(
     lastSyncDurationMs?: number | null;
   },
 ): ProfileSession | null {
+  if (!isProfileSessionId(id)) return null;
   const session = sessions.get(id) ?? readSessionMeta(id);
-  if (!session) return null;
+  if (!session || session.id !== id || !isSessionDataFile(session.dbPath)) return null;
   if (patch.lastSyncAt !== undefined) session.lastSyncAt = patch.lastSyncAt;
   if (patch.lastSyncOk !== undefined) session.lastSyncOk = patch.lastSyncOk;
   if (patch.lastSyncError !== undefined) {
@@ -251,7 +303,20 @@ export function updateSessionSyncMeta(
 }
 
 export function destroyProfileSession(id: string): void {
+  if (!isProfileSessionId(id)) return;
   const session = sessions.get(id) ?? readSessionMeta(id);
+  if (session && (session.id !== id || !isSessionDataFile(session.dbPath))) {
+    sessions.delete(id);
+    const meta = metaPath(id);
+    if (existsSync(meta)) {
+      try {
+        unlinkSync(meta);
+      } catch {
+        // ignore
+      }
+    }
+    return;
+  }
   const db = openDbs.get(id);
   if (db) {
     try {
@@ -301,7 +366,12 @@ export function listAllSessions(): ProfileSessionAdminView[] {
   purgeExpiredSessions();
   const ttl = PROFILE_SESSION_TTL_MS;
   return listSessionMetas()
-    .filter((s) => Date.now() - s.lastAccessAt <= ttl && existsSync(s.dbPath))
+    .filter(
+      (s) =>
+        isSessionDataFile(s.dbPath) &&
+        Date.now() - s.lastAccessAt <= ttl &&
+        existsSync(s.dbPath),
+    )
     .sort((a, b) => b.lastAccessAt - a.lastAccessAt)
     .map((s) => ({
       id: s.id,

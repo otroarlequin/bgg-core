@@ -6,10 +6,7 @@ import {
   type MarketPriceWatch,
   listEnabledMarketPriceWatches,
 } from "../storage/repos/market-price-watches.js";
-import {
-  getMarketListingsCache,
-  setMarketListingsCache,
-} from "../storage/repos/market-listings-cache.js";
+import { setMarketListingsCache } from "../storage/repos/market-listings-cache.js";
 import { insertWatchNotificationIfNew } from "../storage/repos/market-watch-notifications.js";
 import {
   getMarketWatchCronEnabled,
@@ -203,32 +200,20 @@ export async function runMarketWatchCron(
 
   const ids = watches.map((w) => w.bggId);
   let fetchResults: Awaited<ReturnType<MarketFetchFn>>;
-  const missingIds: number[] = [];
   const listingsById = new Map<number, MarketListing[]>();
   const namesById = new Map<number, string>();
 
-  for (const id of ids) {
-    const cached = getMarketListingsCache(db, id);
-    if (cached) {
-      listingsById.set(id, cached.listings);
-    } else {
-      missingIds.push(id);
-    }
-  }
-
   try {
-    if (missingIds.length > 0) {
-      fetchResults = await options.fetchMarket(missingIds);
-      for (const result of fetchResults) {
-        listingsById.set(result.bggId, result.listings);
-        namesById.set(result.bggId, result.name);
-        setMarketListingsCache(db, result.bggId, result.listings);
-      }
-      for (const id of missingIds) {
-        if (!listingsById.has(id)) {
-          listingsById.set(id, []);
-          setMarketListingsCache(db, id, []);
-        }
+    fetchResults = await options.fetchMarket(ids);
+    for (const result of fetchResults) {
+      listingsById.set(result.bggId, result.listings);
+      namesById.set(result.bggId, result.name);
+      setMarketListingsCache(db, result.bggId, result.listings);
+    }
+    for (const id of ids) {
+      if (!listingsById.has(id)) {
+        listingsById.set(id, []);
+        setMarketListingsCache(db, id, []);
       }
     }
   } catch (error) {

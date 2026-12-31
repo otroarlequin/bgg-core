@@ -29,8 +29,6 @@ export interface PairwiseDuelOutput {
   message: string;
 }
 
-const pendingDuels = new Map<number, DuelComparison>();
-
 function shufflePickTwo(ids: number[]): [number, number] | null {
   if (ids.length < 2) return null;
   const copy = [...ids];
@@ -88,7 +86,7 @@ export function createSession(
         active.id,
         new Date().toISOString(),
       );
-      pendingDuels.delete(active.id);
+      ctx.storage.duel.clearPendingDuelPair(ctx.storage.db, active.id);
     } else {
       throw new Error(
         `Ya hay una sesión activa (#${active.id}). Continúala o abandónala antes de crear otra.`,
@@ -151,16 +149,59 @@ export function buildDuel(
   };
 }
 
+function duelFromPendingPair(
+  ctx: ActivityContext,
+  sessionId: number,
+  candidateABggId: number,
+  candidateBBggId: number,
+): DuelComparison | null {
+  const session = ctx.storage.duel.getDuelSession(ctx.storage.db, sessionId);
+  if (!session || session.status === "completed") return null;
+  const remaining = session.remainingBggIds;
+  if (
+    !remaining.includes(candidateABggId) ||
+    !remaining.includes(candidateBBggId)
+  ) {
+    return null;
+  }
+  const summaries = ctx.queries.queryGamesPlayedInPeriod(
+    periodParamsFromSession(session),
+  );
+  const roundNumber =
+    ctx.storage.duel.getDuelRoundCount(ctx.storage.db, sessionId) + 1;
+  return {
+    sessionId,
+    roundNumber,
+    candidateA: findSummary(summaries, candidateABggId),
+    candidateB: findSummary(summaries, candidateBBggId),
+    remainingCount: remaining.length,
+  };
+}
+
 export function peekNextDuel(
   ctx: ActivityContext,
   sessionId: number,
 ): DuelComparison | null {
-  let duel = pendingDuels.get(sessionId);
-  if (!duel) {
-    duel = buildDuel(ctx, sessionId) ?? undefined;
-    if (duel) pendingDuels.set(sessionId, duel);
+  const pending = ctx.storage.duel.getPendingDuelPair(ctx.storage.db, sessionId);
+  if (pending) {
+    const restored = duelFromPendingPair(
+      ctx,
+      sessionId,
+      pending.candidateABggId,
+      pending.candidateBBggId,
+    );
+    if (restored) return restored;
+    ctx.storage.duel.clearPendingDuelPair(ctx.storage.db, sessionId);
   }
-  return duel ?? null;
+
+  const duel = buildDuel(ctx, sessionId);
+  if (duel) {
+    ctx.storage.duel.setPendingDuelPair(ctx.storage.db, sessionId, {
+      candidateABggId: duel.candidateA.bggId,
+      candidateBBggId: duel.candidateB.bggId,
+    });
+  }
+  return duel;
 }
 
 export function getResult(
@@ -182,7 +223,15 @@ export function submitChoiceForPending(
   sessionId: number,
   winnerBggId: number,
 ): DuelSession {
-  const duel = pendingDuels.get(sessionId);
+  const pending = ctx.storage.duel.getPendingDuelPair(ctx.storage.db, sessionId);
+  const duel = pending
+    ? duelFromPendingPair(
+        ctx,
+        sessionId,
+        pending.candidateABggId,
+        pending.candidateBBggId,
+      )
+    : null;
   if (!duel) throw new Error("No hay duelo pendiente. Ejecuta 'next' primero.");
 
   const session = ctx.storage.duel.getDuelSession(ctx.storage.db, sessionId);
@@ -211,7 +260,7 @@ export function submitChoiceForPending(
     decidedAt: new Date().toISOString(),
   });
 
-  pendingDuels.delete(sessionId);
+  ctx.storage.duel.clearPendingDuelPair(ctx.storage.db, sessionId);
 
   const remaining = session.remainingBggIds.filter((id) => id !== loserBggId);
 
@@ -269,7 +318,7 @@ export async function runPairwiseDuel(
         session.id,
         new Date().toISOString(),
       );
-      pendingDuels.delete(session.id);
+      ctx.storage.duel.clearPendingDuelPair(ctx.storage.db, session.id);
       return {
         message: `Sesión #${session.id} abandonada.`,
       };
@@ -293,7 +342,7 @@ export async function runPairwiseDuel(
         ctx.storage.duel.getActiveDuelSession(ctx.storage.db)?.id;
       if (!sessionId) throw new Error("No hay sesión activa. Usa create primero.");
 
-      pendingDuels.delete(sessionId);
+      ctx.storage.duel.clearPendingDuelPair(ctx.storage.db, sessionId);
       const duel = peekNextDuel(ctx, sessionId);
       if (!duel) {
         const winner = getResult(ctx, sessionId);

@@ -51,6 +51,8 @@ export interface CollectionEntry {
   bggRating: number | null;
   bggRank: number | null;
   lastModified: string | null;
+  /** BGG collection "Date Added" (`postdate`). Not provided by the XML API. */
+  dateAdded?: string | null;
   syncedAt: string;
 }
 

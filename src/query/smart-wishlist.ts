@@ -1,9 +1,10 @@
 import type { Db } from "../storage/database.js";
-import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
 import {
-  decodeHtmlEntities,
-  decodeHtmlEntitiesList,
-} from "../utils/html-entities.js";
+  SQL_COLLECTION_CANONICAL_ROW,
+  SQL_RESOLVED_GAME_NAME,
+} from "../storage/sql-utils.js";
+import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { parseDecodedJsonArray as parseJsonArray } from "../utils/json-array.js";
 
 export type SmartWishlistMode = "balance" | "more" | "gaps";
 
@@ -170,18 +171,6 @@ const STRENGTH_RANK: Record<ReasonStrength, number> = {
   low: 1,
 };
 
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed)
-      ? decodeHtmlEntitiesList(parsed.map(String))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 function normalizeToken(value: string): string {
   return value.trim().toLowerCase();
 }
@@ -281,7 +270,8 @@ function loadOwnedRows(db: Db): OwnedRow[] {
          g.categories AS categories_json
        FROM collection_entries ce
        LEFT JOIN games g ON g.bgg_id = ce.bgg_id
-       WHERE ce.own = 1`,
+       WHERE ce.own = 1
+         AND ${SQL_COLLECTION_CANONICAL_ROW}`,
     )
     .all() as unknown as OwnedRow[];
 }
@@ -293,12 +283,13 @@ function loadLocalCandidates(
     includeExpansions: boolean;
   },
 ): CandidateRow[] {
-  const conditions = ["ce.own = 0", "(ce.wishlist = 1"];
-  if (params.includeWantToPlay) {
-    conditions[1] += " OR ce.want_to_play = 1)";
-  } else {
-    conditions[1] += ")";
-  }
+  const conditions = [
+    SQL_COLLECTION_CANONICAL_ROW,
+    "ce.own = 0",
+    params.includeWantToPlay
+      ? "(ce.wishlist = 1 OR ce.want_to_play = 1)"
+      : "ce.wishlist = 1",
+  ];
   if (!params.includeExpansions) {
     conditions.push("ce.subtype != 'boardgameexpansion'");
   }

@@ -13,6 +13,8 @@ import type {
 import { AppModal } from "../../components/AppModal";
 import { BggLink } from "../../components/BggLink";
 import { GameSubtypeBadge } from "../../components/GameSubtypeBadge";
+import { PageHeader } from "../../components/PageHeader";
+import { CompareIcon } from "../../components/icons";
 
 /** Keep in sync with src/query/game-compare.ts */
 export const MAX_COMPARE_SLOTS = 4;
@@ -203,21 +205,20 @@ export function GameCompareActivity() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Comparador de juegos</h2>
-        <p className="mt-1 text-sm text-muted">
-          Elige hasta {MAX_COMPARE_SLOTS} títulos de BGG y compáralos lado a
-          lado (ficha, similitud y diferencias).
-        </p>
+      <PageHeader
+        title="Comparador de juegos"
+        hint={`Elige hasta ${MAX_COMPARE_SLOTS} títulos de BGG y compáralos lado a lado (ficha, similitud y diferencias).`}
+        icon={<CompareIcon />}
+      >
         {compare?.meanSimilarityVsBasePercent != null && games.length > 1 ? (
-          <p className="mt-2 text-sm text-ink-soft">
+          <p className="text-sm text-ink-soft">
             Similitud media vs el primero:{" "}
             <span className="font-semibold text-accent">
               {compare.meanSimilarityVsBasePercent}%
             </span>
           </p>
         ) : null}
-      </div>
+      </PageHeader>
 
       {error ? (
         <p className="rounded-xl border border-red-900 bg-red-950/40 p-4 text-red-200">
@@ -328,7 +329,12 @@ export function GameCompareActivity() {
               key={group.label}
               className="rounded-xl border border-border bg-surface-raised/40 p-4"
             >
-              <h3 className="text-sm font-semibold text-ink">{group.label}</h3>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+                  <CompareIcon />
+                </span>
+                <h3 className="text-sm font-semibold text-ink">{group.label}</h3>
+              </div>
               {group.shared.length > 0 ? (
                 <div className="mt-2">
                   <p className="text-xs text-muted">En común</p>

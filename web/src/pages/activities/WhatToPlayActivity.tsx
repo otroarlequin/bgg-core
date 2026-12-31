@@ -4,10 +4,20 @@ import { fetchCollectionFacets, postWhatToPlay } from "../../api/client";
 import type { WhatToPlaySuggestion } from "../../api/types";
 import { BGG_LANGUAGE_DEPENDENCE_LEVELS } from "../../constants/language-dependence";
 import { CollapsiblePanel } from "../../components/CollapsiblePanel";
+import { PageHeader } from "../../components/PageHeader";
+import { DiceIcon, FilterIcon } from "../../components/icons";
 import {
   FilterSelect,
   MultiFilterSelect,
+  filterControlClass,
 } from "../../components/FilterField";
+import {
+  FilterGrid,
+  FilterSection,
+  FilterStack,
+  FilterToggle,
+  FilterToggleRow,
+} from "../../components/FilterLayout";
 import { GameCard } from "../../components/GameCard";
 
 const PLAYERS_MAX_CAP = 30;
@@ -132,13 +142,11 @@ export function WhatToPlayActivity() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-ink">Qué jugar esta noche</h2>
-        <p className="mt-1 text-sm text-muted">
-          Filtra por mesa, tiempo y taxonomía; te proponemos 3–5 opciones con un
-          score simple.
-        </p>
-      </div>
+      <PageHeader
+        title="Qué jugar esta noche"
+        hint="Filtra por mesa, tiempo y taxonomía; te proponemos 3–5 opciones con un score simple."
+        icon={<DiceIcon />}
+      />
 
       <CollapsiblePanel
         title="Filtros"
@@ -147,120 +155,97 @@ export function WhatToPlayActivity() {
         defaultOpen
         summary={summary}
         className="rounded-xl border border-border bg-surface-raised/60"
+        icon={<FilterIcon />}
       >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">
-              Jugadores ({playersMin}–{playersMax})
-            </span>
-            <input
-              type="number"
-              min={playersMin}
-              max={playersMax}
-              value={players}
-              onChange={(e) => {
-                const n = Number(e.target.value) || playersMin;
-                setPlayers(Math.min(playersMax, Math.max(playersMin, n)));
-              }}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 md:py-2"
-            />
-            <input
-              type="range"
-              min={playersMin}
-              max={playersMax}
-              value={Math.min(playersMax, Math.max(playersMin, players))}
-              onChange={(e) => setPlayers(Number(e.target.value))}
-              className="mt-2 w-full accent-[var(--color-accent)]"
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">Tiempo máx. (min)</span>
-            <input
-              type="number"
-              min={15}
-              max={480}
-              step={15}
-              value={maxTime}
-              onChange={(e) => setMaxTime(Number(e.target.value) || 60)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 md:py-2"
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-muted">Peso máx. (opcional)</span>
-            <input
-              type="number"
-              min={1}
-              max={5}
-              step={0.1}
-              placeholder="p. ej. 3.0"
-              value={maxWeight}
-              onChange={(e) => setMaxWeight(e.target.value)}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 md:py-2"
-            />
-          </label>
-          <div className="flex flex-col justify-end gap-2 text-sm text-ink-soft">
-            <label className="flex min-h-10 items-center gap-2 md:min-h-0">
-              <input
-                type="checkbox"
-                checked={ownedOnly}
-                onChange={(e) => setOwnedOnly(e.target.checked)}
-                className="h-4 w-4 accent-[var(--color-accent)]"
+        <FilterStack>
+          <FilterSection title="Mesa">
+            <FilterGrid>
+              <label className="block text-sm text-ink-soft">
+                <span className="mb-1 flex h-4 items-center text-xs text-muted">
+                  Jugadores ({playersMin}–{playersMax})
+                </span>
+                <input
+                  type="number"
+                  min={playersMin}
+                  max={playersMax}
+                  value={players}
+                  onChange={(e) => {
+                    const n = Number(e.target.value) || playersMin;
+                    setPlayers(Math.min(playersMax, Math.max(playersMin, n)));
+                  }}
+                  className={filterControlClass}
+                />
+              </label>
+              <label className="block text-sm text-ink-soft">
+                <span className="mb-1 flex h-4 items-center text-xs text-muted">
+                  Tiempo máx. (min)
+                </span>
+                <input
+                  type="number"
+                  min={15}
+                  max={480}
+                  step={15}
+                  value={maxTime}
+                  onChange={(e) => setMaxTime(Number(e.target.value) || 60)}
+                  className={filterControlClass}
+                />
+              </label>
+              <label className="block text-sm text-ink-soft">
+                <span className="mb-1 flex h-4 items-center text-xs text-muted">
+                  Peso máx. (opcional)
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  step={0.1}
+                  placeholder="p. ej. 3.0"
+                  value={maxWeight}
+                  onChange={(e) => setMaxWeight(e.target.value)}
+                  className={filterControlClass}
+                />
+              </label>
+              <FilterSelect
+                label="Dependencia del idioma"
+                options={options.languageDependence}
+                value={languageDependence}
+                placeholder="Todas"
+                onChange={setLanguageDependence}
               />
-              Solo owned
-            </label>
-            <label className="flex min-h-10 items-center gap-2 md:min-h-0">
-              <input
-                type="checkbox"
-                checked={includeExpansions}
-                onChange={(e) => setIncludeExpansions(e.target.checked)}
-                className="h-4 w-4 accent-[var(--color-accent)]"
-              />
-              Incluir expansiones
-            </label>
-          </div>
-        </div>
+            </FilterGrid>
+          </FilterSection>
 
-        <div className="mt-4">
-          <CollapsiblePanel
-            title="Categorías, mecánicas e idioma"
-            defaultOpen={false}
-            summary={
-              [
-                languageDependence ? "idioma" : null,
-                categories.length ? `${categories.length} cat.` : null,
-                mechanics.length ? `${mechanics.length} mec.` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "Sin filtros de taxonomía"
-            }
-          >
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FilterSelect
-                  label="Dependencia del idioma"
-                  options={options.languageDependence}
-                  value={languageDependence}
-                  placeholder="Todas"
-                  onChange={setLanguageDependence}
-                />
-              </div>
-              <div className="grid gap-3 lg:grid-cols-2">
-                <MultiFilterSelect
-                  label="Categorías"
-                  options={options.categories}
-                  values={categories}
-                  onChange={setCategories}
-                />
-                <MultiFilterSelect
-                  label="Mecánicas"
-                  options={options.mechanics}
-                  values={mechanics}
-                  onChange={setMechanics}
-                />
-              </div>
-            </div>
-          </CollapsiblePanel>
-        </div>
+          <FilterSection title="Estado">
+            <FilterToggleRow>
+              <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>
+                Solo owned
+              </FilterToggle>
+              <FilterToggle
+                checked={includeExpansions}
+                onChange={setIncludeExpansions}
+              >
+                Incluir expansiones
+              </FilterToggle>
+            </FilterToggleRow>
+          </FilterSection>
+
+          <FilterSection title="Taxonomía">
+            <FilterGrid cols={2}>
+              <MultiFilterSelect
+                label="Categorías"
+                options={options.categories}
+                values={categories}
+                onChange={setCategories}
+              />
+              <MultiFilterSelect
+                label="Mecánicas"
+                options={options.mechanics}
+                values={mechanics}
+                onChange={setMechanics}
+              />
+            </FilterGrid>
+          </FilterSection>
+        </FilterStack>
       </CollapsiblePanel>
 
       <div className="flex flex-wrap items-center gap-2">

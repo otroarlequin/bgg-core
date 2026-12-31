@@ -25,7 +25,7 @@ import {
   runWishlistMarket,
   type WishlistMarketRunParams,
 } from "../../activities/wishlist-market/index.js";
-import { runInsights } from "../../activities/insights/index.js";
+import { runInsightsPlays } from "../../activities/insights/index.js";
 import type { SmartWishlistMode } from "../../query/smart-wishlist.js";
 import { getActivityContext } from "../context.js";
 
@@ -119,8 +119,15 @@ activitiesRoutes.post("/what-to-play", async (c) => {
   if (!Number.isFinite(players) || players < 1 || players > 30) {
     return c.json({ message: "players debe ser un número entre 1 y 30" }, 400);
   }
-  if (!Number.isFinite(maxTimeMinutes) || maxTimeMinutes < 1) {
-    return c.json({ message: "maxTimeMinutes debe ser un número >= 1" }, 400);
+  if (
+    !Number.isFinite(maxTimeMinutes) ||
+    maxTimeMinutes < 1 ||
+    maxTimeMinutes > 100_000
+  ) {
+    return c.json(
+      { message: "maxTimeMinutes debe ser un número entre 1 y 100000" },
+      400,
+    );
   }
   const ctx = getActivityContext();
   const result = ctx.queries.queryWhatToPlay({
@@ -225,7 +232,7 @@ activitiesRoutes.get("/insights", async (c) => {
     year = parsed;
   }
   try {
-    const result = await runInsights(
+    const result = await runInsightsPlays(
       { year },
       getActivityContext(),
     );

@@ -9,12 +9,18 @@ import { HotnessScoutActivity } from "./activities/HotnessScoutActivity";
 import { GameCompareActivity } from "./activities/GameCompareActivity";
 import { WishlistStoreMatchActivity } from "./activities/WishlistStoreMatchActivity";
 import { WishlistMarketActivity } from "./activities/WishlistMarketActivity";
-import { InsightsActivity } from "./activities/InsightsActivity";
 import { postWishlistMarket } from "../api/client";
+import { PageHeader, SectionTitle } from "../components/PageHeader";
+import {
+  DiceIcon as DiceGlyph,
+  FlameIcon,
+  GridIcon,
+  HeartIcon,
+  PeopleIcon,
+} from "../components/icons";
 
 type ActivityId =
   | "hub"
-  | "insights"
   | "pairwise-duel"
   | "purchase-validator"
   | "game-compare"
@@ -109,12 +115,6 @@ const activityGroups: Array<{ title: string; items: ActivityTile[] }> = [
   {
     title: "Analizar",
     items: [
-      {
-        id: "insights",
-        title: "Insights",
-        description: "Año a año, top 100 BGG y con quién juegas.",
-        Icon: InsightsIcon,
-      },
       {
         id: "pairwise-duel",
         title: "Duel ranking del periodo",
@@ -220,15 +220,6 @@ function MarketIcon() {
   );
 }
 
-function InsightsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M4 18V9M9 18V5M14 18v-7M19 18V7" strokeLinecap="round" />
-      <path d="M3 19h18" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function HotnessIcon() {
   return (
     <svg viewBox="0 0 24 24" className={iconClass} fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -310,7 +301,6 @@ export function ActivitiesPage({
           <WishlistStoreMatchActivity />
         ) : null}
         {active === "wishlist-market" ? <WishlistMarketActivity /> : null}
-        {active === "insights" ? <InsightsActivity /> : null}
         {active === "what-to-play" ? <WhatToPlayActivity /> : null}
         {active === "play-calendar" ? <PlayCalendarActivity /> : null}
         {active === "shelf-of-shame" ? <ShelfOfShameActivity /> : null}
@@ -320,18 +310,30 @@ export function ActivitiesPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="mb-1 text-xl font-bold tracking-tight text-ink">Actividades</h2>
-        <p className="text-sm text-muted">
-          Herramientas para explorar tu ludoteca y validar futuras compras.
-        </p>
-      </div>
+      <PageHeader
+        title="Actividades"
+        hint="Herramientas para explorar tu ludoteca y validar futuras compras."
+        icon={<GridIcon />}
+      />
       <div className="space-y-5">
         {activityGroups.map((group) => (
           <section key={group.title}>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-              {group.title}
-            </h3>
+            <div className="mb-2">
+              <SectionTitle
+                title={group.title}
+                icon={
+                  group.title === "Mesa" ? (
+                    <DiceGlyph />
+                  ) : group.title === "Wishlist" ? (
+                    <HeartIcon />
+                  ) : group.title === "Descubrir" ? (
+                    <FlameIcon />
+                  ) : (
+                    <PeopleIcon />
+                  )
+                }
+              />
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {group.items.map((activity) => (
                 <button

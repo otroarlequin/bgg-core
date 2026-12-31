@@ -12,6 +12,7 @@ import {
   resolveGameDisplayName,
 } from "../../query/market-price-watch.js";
 import { getDb } from "../context.js";
+import { parsePositiveInt } from "../http-security.js";
 
 export const marketWatchesRoutes = new Hono();
 
@@ -64,8 +65,8 @@ marketWatchesRoutes.get("/wishlist-options", (c) => {
 });
 
 marketWatchesRoutes.put("/:bggId", async (c) => {
-  const bggId = Number(c.req.param("bggId"));
-  if (!Number.isFinite(bggId) || bggId <= 0) {
+  const bggId = parsePositiveInt(c.req.param("bggId"));
+  if (bggId == null) {
     return c.json({ message: "bggId inválido" }, 400);
   }
 
@@ -118,8 +119,8 @@ marketWatchesRoutes.put("/:bggId", async (c) => {
 });
 
 marketWatchesRoutes.patch("/:bggId", async (c) => {
-  const bggId = Number(c.req.param("bggId"));
-  if (!Number.isFinite(bggId) || bggId <= 0) {
+  const bggId = parsePositiveInt(c.req.param("bggId"));
+  if (bggId == null) {
     return c.json({ message: "bggId inválido" }, 400);
   }
 
@@ -136,16 +137,21 @@ marketWatchesRoutes.patch("/:bggId", async (c) => {
   }
 
   const db = getDb();
-  const watch = patchMarketPriceWatch(db, bggId, body);
-  if (!watch) {
-    return c.json({ message: "Alerta no encontrada" }, 404);
+  try {
+    const watch = patchMarketPriceWatch(db, bggId, body);
+    if (!watch) {
+      return c.json({ message: "Alerta no encontrada" }, 404);
+    }
+    return c.json({ watch: enrichWatch(db, watch) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return c.json({ message }, 400);
   }
-  return c.json({ watch: enrichWatch(db, watch) });
 });
 
 marketWatchesRoutes.delete("/:bggId", (c) => {
-  const bggId = Number(c.req.param("bggId"));
-  if (!Number.isFinite(bggId) || bggId <= 0) {
+  const bggId = parsePositiveInt(c.req.param("bggId"));
+  if (bggId == null) {
     return c.json({ message: "bggId inválido" }, 400);
   }
 

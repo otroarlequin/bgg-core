@@ -1,17 +1,32 @@
 import type { ReactNode } from "react";
+import { PageHeader } from "../components/PageHeader";
+import {
+  FlagIcon,
+  RepeatIcon,
+  SettingsIcon,
+  SwapIcon,
+  TerminalIcon,
+} from "../components/icons";
 
 function Section({
   title,
+  icon,
   children,
 }: {
   title: string;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="border-b border-border pb-2 text-lg font-semibold text-ink">
-        {title}
-      </h2>
+      <div className="flex items-center gap-2 border-b border-border pb-2">
+        {icon ? (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+            {icon}
+          </span>
+        ) : null}
+        <h2 className="text-lg font-semibold text-ink">{title}</h2>
+      </div>
       {children}
     </section>
   );
@@ -57,33 +72,36 @@ function CmdTable({
 export function CommandsPage() {
   return (
     <div className="space-y-8">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h1 className="text-xl font-bold text-ink">Comandos de operación</h1>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Referencia para controlar la app en local y en Fly. La misma guía vive en
-          GitHub:{" "}
-          <a
-            href="https://github.com/otroarlequin/bgg-core/blob/master/docs/COMMANDS.md"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-accent hover:underline"
-          >
-            docs/COMMANDS.md
-          </a>
-          . Deploy detallado en{" "}
-          <a
-            href="https://github.com/otroarlequin/bgg-core/blob/master/DEPLOY.md"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-accent hover:underline"
-          >
-            DEPLOY.md
-          </a>
-          .
-        </p>
-      </div>
+      <PageHeader
+        title="Comandos de operación"
+        hint={
+          <>
+            Referencia para controlar la app en local y en Fly. La misma guía vive en
+            GitHub:{" "}
+            <a
+              href="https://github.com/otroarlequin/bgg-core/blob/master/docs/COMMANDS.md"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-accent hover:underline"
+            >
+              docs/COMMANDS.md
+            </a>
+            . Deploy detallado en{" "}
+            <a
+              href="https://github.com/otroarlequin/bgg-core/blob/master/DEPLOY.md"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-accent hover:underline"
+            >
+              DEPLOY.md
+            </a>
+            .
+          </>
+        }
+        icon={<TerminalIcon />}
+      />
 
-      <Section title="Arranque local">
+      <Section title="Arranque local" icon={<TerminalIcon />}>
         <CodeBlock>{`npm install
 npm install --prefix web
 cp .env.example .env   # BGG_TOKEN + BGG_USERNAME
@@ -94,7 +112,7 @@ npm run dev:web
 npm run dev:profile:all  # Profile :3002 + Vite → /profile`}</CodeBlock>
       </Section>
 
-      <Section title="Sync con BoardGameGeek">
+      <Section title="Sync con BoardGameGeek" icon={<RepeatIcon />}>
         <p className="text-sm text-muted">
           Refresca colección y partidas en la instancia donde estés (local o Fly).
           No toca duels ni purchase reviews. Username: el de{" "}
@@ -118,11 +136,11 @@ npm run dev:profile:all  # Profile :3002 + Vite → /profile`}</CodeBlock>
             },
             {
               name: "npm run sync:collection",
-              detail: "CLI; --full para sync completa. Username DB→env.",
+              detail: "CLI; sync completa. --incremental para solo cambios. Username DB→env.",
             },
             {
               name: "npm run sync:plays",
-              detail: "CLI; --full para sync completa. Username DB→env.",
+              detail: "CLI; sync completa. --incremental para solo cambios. Username DB→env.",
             },
             {
               name: "npm run sync:things",
@@ -131,13 +149,13 @@ npm run dev:profile:all  # Profile :3002 + Vite → /profile`}</CodeBlock>
             {
               name: "POST /api/cron/bgg-sync",
               detail:
-                "Fly, diario vía GitHub Actions (misma corrida que Market). Máx. 1×/20 h; ?force=1 lo salta.",
+                "Fly, diario vía GitHub Actions (misma corrida que Market). Sync completa; máx. 1×/20 h; ?force=1 lo salta.",
             },
           ]}
         />
       </Section>
 
-      <Section title="Reconcile local ↔ Fly">
+      <Section title="Reconcile local ↔ Fly" icon={<SwapIcon />}>
         <p className="text-sm text-muted">
           Dos SQLite (PC y volumen Fly). Se alinean solo cuando lo pidas para no
           perder duels / reviews.
@@ -190,7 +208,7 @@ npm run db:push -- --local-only --old ./tmp/remote.db --out ./data/bgg-merged.db
         </p>
       </Section>
 
-      <Section title="Deploy (Fly.io)">
+      <Section title="Deploy (Fly.io)" icon={<FlagIcon />}>
         <CodeBlock>{`fly deploy
 fly secrets set BGG_TOKEN="…" BGG_USERNAME="…" APP_PASSWORD="…" -a bgg-core
 fly apps restart bgg-core
@@ -209,14 +227,14 @@ fly machine start -a bgg-core   # si está dormida`}</CodeBlock>
         </p>
       </Section>
 
-      <Section title="Otros CLI">
+      <Section title="Otros CLI" icon={<SettingsIcon />}>
         <CodeBlock>{`npm run query:collection -- --own --min-rating 8
 npm run activity:duel -- create --from 2026-01-01 --to 2026-06-30
 npm test
 npm run build:all`}</CodeBlock>
       </Section>
 
-      <Section title="Qué no hacer">
+      <Section title="Qué no hacer" icon={<FlagIcon />}>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
           <li>
             No subas un <code className="text-ink-soft">.db</code> local a Fly con{" "}

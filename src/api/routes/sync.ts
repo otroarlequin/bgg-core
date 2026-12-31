@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { loadConfig } from "../../config/index.js";
 import {
   isBggSyncInFlight,
-  runIncrementalBggSync,
+  runBggSync,
 } from "../../sync/incremental.js";
 import { getDb } from "../context.js";
 
@@ -51,7 +51,7 @@ syncRoutes.post("/", async (c) => {
 
   const started = Date.now();
   try {
-    const result = await runIncrementalBggSync(getDb(), loadConfig(), {
+    const result = await runBggSync(getDb(), loadConfig(), {
       collection: doCollection,
       plays: doPlays,
     });

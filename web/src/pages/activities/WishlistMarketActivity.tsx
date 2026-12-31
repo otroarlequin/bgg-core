@@ -8,9 +8,12 @@ import type {
   WishlistMarketGameMatch,
   WishlistMarketResult,
 } from "../../api/types";
+import { isProfileAppMode } from "../../appMode";
 import { BggLink } from "../../components/BggLink";
 import { CollapsiblePanel } from "../../components/CollapsiblePanel";
 import { MarketPriceWatchesPanel } from "../../components/MarketPriceWatchesPanel";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
+import { BellIcon, CartIcon, TagIcon } from "../../components/icons";
 import {
   displayGameName,
   marketConditionLabel,
@@ -312,16 +315,11 @@ export function WishlistMarketActivity() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-ink">
-          Wishlist × BGG Market
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          Al entrar se muestran las ofertas en caché. «Actualizar Market» solo
-          hace falta para pedir datos nuevos a BGG. Las notificaciones son de
-          tus alertas de precio, no de cada oferta que aparezca.
-        </p>
-      </div>
+      <PageHeader
+        title="Wishlist × BGG Market"
+        hint="Al entrar se muestran las ofertas en caché. «Actualizar Market» solo hace falta para pedir datos nuevos a BGG. Las notificaciones son de tus alertas de precio, no de cada oferta que aparezca."
+        icon={<CartIcon />}
+      />
 
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface-raised/60 px-4 py-3">
         <button
@@ -354,15 +352,17 @@ export function WishlistMarketActivity() {
         ) : null}
       </div>
 
-      <MarketPriceWatchesPanel
-        prefillBggId={watchPrefill}
-        onPrefillConsumed={() => setWatchPrefill(null)}
-        onFocusGame={goToGameOffers}
-        onWatchSaved={() => void reloadCache({ silent: true })}
-        onWatchesChange={(watches) =>
-          setWatchIds(new Set(watches.map((w) => w.bggId)))
-        }
-      />
+      {isProfileAppMode() ? null : (
+        <MarketPriceWatchesPanel
+          prefillBggId={watchPrefill}
+          onPrefillConsumed={() => setWatchPrefill(null)}
+          onFocusGame={goToGameOffers}
+          onWatchSaved={() => void reloadCache({ silent: true })}
+          onWatchesChange={(watches) =>
+            setWatchIds(new Set(watches.map((w) => w.bggId)))
+          }
+        />
+      )}
 
       <div className="space-y-4 rounded-xl border border-border bg-surface-raised/60 p-4">
         <p className="text-sm font-medium text-ink">Filtrar y ordenar</p>
@@ -459,6 +459,7 @@ export function WishlistMarketActivity() {
                   : "Sin pendientes"
               }
               className="rounded-xl border border-accent/30 bg-accent-muted/30"
+              icon={<BellIcon />}
               actions={
                 <button
                   type="button"
@@ -543,9 +544,10 @@ export function WishlistMarketActivity() {
           ) : null}
 
           <section className="space-y-3">
-            <h3 className="text-lg font-semibold text-ink">
-              Ofertas ({displayMatches.length})
-            </h3>
+            <SectionTitle
+              title={`Ofertas (${displayMatches.length})`}
+              icon={<TagIcon />}
+            />
             {displayMatches.length === 0 ? (
               <p className="text-sm text-muted">
                 Ninguna oferta con los filtros actuales

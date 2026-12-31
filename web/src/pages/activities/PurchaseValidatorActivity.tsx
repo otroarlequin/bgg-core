@@ -16,6 +16,12 @@ import type {
 } from "../../api/types";
 import { BggLink } from "../../components/BggLink";
 import { GameSubtypeBadge } from "../../components/GameSubtypeBadge";
+import { PageHeader } from "../../components/PageHeader";
+import { CartIcon } from "../../components/icons";
+import {
+  FilterToggle,
+  FilterToggleRow,
+} from "../../components/FilterLayout";
 import { detectAppMode } from "../../appMode";
 
 type Step = "input" | "search" | "analysis";
@@ -744,13 +750,11 @@ export function PurchaseValidatorActivity({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Validador de compras</h2>
-        <p className="mt-1 text-sm text-muted">
-          Pega una URL/ID de BGG o busca por nombre. Compara atributos con tu
-          colección (owned, wishlist y preordered).
-        </p>
-      </div>
+      <PageHeader
+        title="Validador de compras"
+        hint="Pega una URL/ID de BGG o busca por nombre. Compara atributos con tu colección (owned, wishlist y preordered)."
+        icon={<CartIcon />}
+      />
 
       {step === "input" || step === "search" ? (
         <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
@@ -900,7 +904,7 @@ export function PurchaseValidatorActivity({
           <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-dim">
+                <h3 className="text-sm font-semibold text-ink">
                   Overlap con tu ludoteca
                 </h3>
                 <p className="mt-2 text-3xl font-bold text-accent">
@@ -908,40 +912,29 @@ export function PurchaseValidatorActivity({
                 </p>
                 <p className="mt-1 text-sm text-muted">{analysis.overlap.hint}</p>
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-soft">
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={filterOwn}
-                    onChange={(e) => setFilterOwn(e.target.checked)}
-                  />
+              <FilterToggleRow>
+                <FilterToggle checked={filterOwn} onChange={setFilterOwn}>
                   Solo owned
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={filterWishlist}
-                    onChange={(e) => setFilterWishlist(e.target.checked)}
-                  />
+                </FilterToggle>
+                <FilterToggle
+                  checked={filterWishlist}
+                  onChange={setFilterWishlist}
+                >
                   Wishlist
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={filterPreordered}
-                    onChange={(e) => setFilterPreordered(e.target.checked)}
-                  />
+                </FilterToggle>
+                <FilterToggle
+                  checked={filterPreordered}
+                  onChange={setFilterPreordered}
+                >
                   Preordered
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={includeExpansions}
-                    onChange={(e) => setIncludeExpansions(e.target.checked)}
-                  />
+                </FilterToggle>
+                <FilterToggle
+                  checked={includeExpansions}
+                  onChange={setIncludeExpansions}
+                >
                   Incluir expansiones
-                </label>
-              </div>
+                </FilterToggle>
+              </FilterToggleRow>
             </div>
             {overlapView.filteredTotal === 0 ? (
               <p className="mt-4 rounded-xl border border-border bg-surface-raised/40 p-4 text-sm text-muted-dim">

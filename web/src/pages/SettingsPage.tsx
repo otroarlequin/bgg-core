@@ -10,7 +10,15 @@ import {
   type ProfileSyncProgress,
 } from "../api/client";
 import { AppModal } from "../components/AppModal";
+import { PageHeader, SectionTitle } from "../components/PageHeader";
 import { ThemeSelect } from "../components/ThemeSelect";
+import {
+  BellIcon,
+  PersonIcon,
+  RepeatIcon,
+  SettingsIcon,
+  SparkIcon,
+} from "../components/icons";
 import type { AppMode } from "../appMode";
 
 function sourceLabel(source: "db" | "env" | null): string {
@@ -83,16 +91,14 @@ function ProfileSettingsSection() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Configuración</h2>
-        <p className="mt-1 text-sm text-muted">
-          Sesión hasta 30 días de inactividad. Partidas del último año. Puedes
-          actualizar datos desde BGG sin cerrar la sesión.
-        </p>
-      </div>
+      <PageHeader
+        title="Configuración"
+        hint="Sesión hasta 30 días de inactividad. Partidas del último año. Puedes actualizar datos desde BGG sin cerrar la sesión."
+        icon={<SettingsIcon />}
+      />
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Sincronización</h3>
+        <SectionTitle title="Sincronización" icon={<RepeatIcon />} />
         <p className="mt-1 text-xs text-muted">
           Vuelve a descargar colección, partidas (último año) y metadatos
           prioritarios. Si falla a mitad, se conservan los datos ya escritos.
@@ -163,7 +169,7 @@ function ProfileSettingsSection() {
       </section>
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Apariencia</h3>
+        <SectionTitle title="Apariencia" icon={<SparkIcon />} />
         <p className="mt-1 text-xs text-muted">
           Se guarda en este navegador (localStorage).
         </p>
@@ -323,15 +329,14 @@ export function SettingsPage({ mode = "personal" }: { mode?: AppMode }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
-        <h2 className="text-lg font-semibold text-ink">Configuración</h2>
-        <p className="mt-1 text-sm text-muted">
-          Cuenta BGG, sincronización y apariencia.
-        </p>
-      </div>
+      <PageHeader
+        title="Configuración"
+        hint="Cuenta BGG, sincronización y apariencia."
+        icon={<SettingsIcon />}
+      />
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Cuenta BGG</h3>
+        <SectionTitle title="Cuenta BGG" icon={<PersonIcon />} />
         <p className="mt-1 text-xs text-muted">
           Username usado al sincronizar. Se guarda en la base de datos y tiene
           prioridad sobre <code className="text-ink-soft">BGG_USERNAME</code> del
@@ -396,10 +401,10 @@ export function SettingsPage({ mode = "personal" }: { mode?: AppMode }) {
       </section>
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Sincronización</h3>
+        <SectionTitle title="Sincronización" icon={<RepeatIcon />} />
         <p className="mt-1 text-xs text-muted">
-          Descarga colección y partidas desde BGG hacia esta instancia (incremental).
-          No toca duels ni purchase reviews.
+          Descarga colección y partidas desde BGG hacia esta instancia.
+          Quita lo que ya no está en BGG. No toca duels ni purchase reviews.
         </p>
         <div className="mt-4 flex flex-col items-start gap-2">
           <button
@@ -422,7 +427,7 @@ export function SettingsPage({ mode = "personal" }: { mode?: AppMode }) {
       </section>
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Alertas BGG Market</h3>
+        <SectionTitle title="Alertas BGG Market" icon={<BellIcon />} />
         <p className="mt-1 text-xs text-muted">
           Email para digests cuando el cron detecte ofertas dentro de tus
           umbrales de precio. En Fly hace falta{" "}
@@ -485,7 +490,7 @@ export function SettingsPage({ mode = "personal" }: { mode?: AppMode }) {
       </section>
 
       <section className="rounded-xl border border-border bg-surface-raised/40 p-4">
-        <h3 className="text-sm font-semibold text-ink">Apariencia</h3>
+        <SectionTitle title="Apariencia" icon={<SparkIcon />} />
         <p className="mt-1 text-xs text-muted">
           Elige la paleta de la app. Ónix y Grafito son neutros; Cartón es la
           paleta cálida original. Se guarda en este navegador.

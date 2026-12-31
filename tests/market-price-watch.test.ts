@@ -154,7 +154,7 @@ describe("runMarketWatchCron", () => {
       force: true,
     });
     expect(second.newAlerts).toBe(0);
-    expect(fetchMarket).toHaveBeenCalledTimes(1);
+    expect(fetchMarket).toHaveBeenCalledTimes(2);
   });
 
   it("sends digest when email configured", async () => {

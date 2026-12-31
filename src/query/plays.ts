@@ -1,17 +1,185 @@
 import type { GamePeriodSummary, Play, PlayPlayer, PlaySummary } from "../domain/types.js";
+import { BGG_LANGUAGE_DEPENDENCE_LEVELS } from "../domain/language-dependence.js";
 import type { Db } from "../storage/database.js";
-import {
-  decodeHtmlEntities,
-  decodeHtmlEntitiesList,
-} from "../utils/html-entities.js";
+import { decodeHtmlEntities } from "../utils/html-entities.js";
+import { parseDecodedJsonArray as parseJsonArray } from "../utils/json-array.js";
 import { SQL_VIRTUAL_LOCATION } from "../utils/play-location.js";
+import { SQL_JOIN_COLLECTION_FOR_PLAY } from "../storage/sql-utils.js";
 
 export interface QueryPlaysParams {
   from?: string;
   to?: string;
   bggId?: number;
   includeIncomplete?: boolean;
+  own?: boolean;
+  wishlist?: boolean;
+  preordered?: boolean;
+  minPlays?: number;
+  /** When false, exclude boardgameexpansion. Default true. */
+  includeExpansions?: boolean;
+  excludeVirtual?: boolean;
+  designer?: string;
+  artist?: string;
+  publisher?: string;
+  categories?: string[];
+  mechanics?: string[];
+  languageDependence?: string;
+  players?: number;
+  maxWeight?: number;
+  winner?: string;
+  location?: string;
 }
+
+export interface PlayFacets {
+  designers: string[];
+  artists: string[];
+  publishers: string[];
+  categories: string[];
+  mechanics: string[];
+  languageDependence: string[];
+  playersMin: number;
+  playersMax: number;
+  winners: string[];
+  locations: string[];
+}
+
+const PLAYERS_SLIDER_MAX = 30;
+
+function jsonArrayExact(column: string): string {
+  return `EXISTS (
+    SELECT 1 FROM json_each(COALESCE(${column}, '[]')) je
+    WHERE je.value = ? COLLATE NOCASE
+  )`;
+}
+
+function addJsonArrayExactFilters(
+  column: string,
+  values: string[],
+  conditions: string[],
+  params: unknown[],
+): void {
+  for (const value of values) {
+    const trimmed = value.trim();
+    if (!trimmed) continue;
+    conditions.push(jsonArrayExact(column));
+    params.push(trimmed);
+  }
+}
+
+function addUniqueValues(target: Set<string>, values: string[]): void {
+  for (const value of values) {
+    const trimmed = value.trim();
+    if (trimmed) target.add(trimmed);
+  }
+}
+
+function sortEs(set: Set<string>): string[] {
+  return [...set].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+}
+
+export function buildPlayConditions(
+  params: QueryPlaysParams = {},
+): { conditions: string[]; values: unknown[] } {
+  const conditions: string[] = ["1=1"];
+  const values: unknown[] = [];
+
+  if (params.from) {
+    conditions.push("p.date >= ?");
+    values.push(params.from);
+  }
+  if (params.to) {
+    conditions.push("p.date <= ?");
+    values.push(params.to);
+  }
+  if (params.bggId !== undefined) {
+    conditions.push("p.bgg_id = ?");
+    values.push(params.bggId);
+  }
+  if (params.includeIncomplete === false) {
+    conditions.push("p.incomplete = 0");
+  }
+  if (params.excludeVirtual) {
+    conditions.push(`NOT ${SQL_VIRTUAL_LOCATION}`);
+  }
+  if (params.location?.trim()) {
+    conditions.push("p.location = ? COLLATE NOCASE");
+    values.push(params.location.trim());
+  }
+  if (params.winner?.trim()) {
+    conditions.push(`EXISTS (
+      SELECT 1 FROM play_players pp
+      WHERE pp.play_id = p.play_id
+        AND pp.win = 1
+        AND (
+          pp.name = ? COLLATE NOCASE
+          OR pp.username = ? COLLATE NOCASE
+        )
+    )`);
+    const winner = params.winner.trim();
+    values.push(winner, winner);
+  }
+  if (params.own !== undefined) {
+    conditions.push("ce.own = ?");
+    values.push(params.own ? 1 : 0);
+  }
+  if (params.wishlist !== undefined) {
+    conditions.push("ce.wishlist = ?");
+    values.push(params.wishlist ? 1 : 0);
+  }
+  if (params.preordered !== undefined) {
+    conditions.push("ce.preordered = ?");
+    values.push(params.preordered ? 1 : 0);
+  }
+  if (params.minPlays !== undefined) {
+    conditions.push("ce.num_plays >= ?");
+    values.push(params.minPlays);
+  }
+  if (params.includeExpansions === false) {
+    conditions.push(
+      "COALESCE(ce.subtype, 'boardgame') != 'boardgameexpansion'",
+    );
+  }
+  if (params.designer?.trim()) {
+    conditions.push(jsonArrayExact("g.designers"));
+    values.push(params.designer.trim());
+  }
+  if (params.artist?.trim()) {
+    conditions.push(jsonArrayExact("g.artists"));
+    values.push(params.artist.trim());
+  }
+  if (params.publisher?.trim()) {
+    conditions.push(jsonArrayExact("g.publishers"));
+    values.push(params.publisher.trim());
+  }
+  if (params.categories?.length) {
+    addJsonArrayExactFilters("g.categories", params.categories, conditions, values);
+  }
+  if (params.mechanics?.length) {
+    addJsonArrayExactFilters("g.mechanics", params.mechanics, conditions, values);
+  }
+  if (params.languageDependence?.trim()) {
+    conditions.push("g.language_dependence = ?");
+    values.push(params.languageDependence.trim());
+  }
+  if (params.players !== undefined) {
+    conditions.push("(g.min_players IS NULL OR g.min_players <= ?)");
+    values.push(params.players);
+    conditions.push("(g.max_players IS NULL OR g.max_players >= ?)");
+    values.push(params.players);
+  }
+  if (params.maxWeight !== undefined) {
+    conditions.push("g.weight IS NOT NULL AND g.weight <= ?");
+    values.push(params.maxWeight);
+  }
+
+  return { conditions, values };
+}
+
+const PLAY_FROM = `
+  FROM plays p
+  LEFT JOIN games g ON g.bgg_id = p.bgg_id
+  ${SQL_JOIN_COLLECTION_FOR_PLAY}
+`;
 
 export interface QueryGamesPlayedInPeriodParams {
   from: string;
@@ -42,46 +210,15 @@ export interface PlayStats {
   hIndex: number;
 }
 
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed)
-      ? decodeHtmlEntitiesList(parsed.map(String))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 export function queryPlays(db: Db, params: QueryPlaysParams = {}): PlaySummary[] {
-  const conditions: string[] = ["1=1"];
-  const values: unknown[] = [];
-
-  if (params.from) {
-    conditions.push("p.date >= ?");
-    values.push(params.from);
-  }
-  if (params.to) {
-    conditions.push("p.date <= ?");
-    values.push(params.to);
-  }
-  if (params.bggId !== undefined) {
-    conditions.push("p.bgg_id = ?");
-    values.push(params.bggId);
-  }
-  if (params.includeIncomplete === false) {
-    conditions.push("p.incomplete = 0");
-  }
+  const { conditions, values } = buildPlayConditions(params);
 
   const playRows = db
     .prepare(
       `SELECT
          p.*,
          COALESCE(g.thumbnail_url, ce.thumbnail_url) AS thumbnail_url
-       FROM plays p
-       LEFT JOIN games g ON g.bgg_id = p.bgg_id
-       LEFT JOIN collection_entries ce ON ce.bgg_id = p.bgg_id
+       ${PLAY_FROM}
        WHERE ${conditions.join(" AND ")}
        ORDER BY p.date DESC, p.play_id DESC`,
     )
@@ -128,25 +265,7 @@ export function queryPlayStats(
   db: Db,
   params: QueryPlaysParams = {},
 ): PlayStats {
-  const conditions: string[] = ["1=1"];
-  const values: unknown[] = [];
-
-  if (params.from) {
-    conditions.push("p.date >= ?");
-    values.push(params.from);
-  }
-  if (params.to) {
-    conditions.push("p.date <= ?");
-    values.push(params.to);
-  }
-  if (params.bggId !== undefined) {
-    conditions.push("p.bgg_id = ?");
-    values.push(params.bggId);
-  }
-  if (params.includeIncomplete === false) {
-    conditions.push("p.incomplete = 0");
-  }
-
+  const { conditions, values } = buildPlayConditions(params);
   const where = conditions.join(" AND ");
 
   const row = db
@@ -161,8 +280,7 @@ export function queryPlayStats(
            WHEN ce.subtype = 'boardgameexpansion'
            THEN p.bgg_id END) AS unique_expansions,
          COALESCE(SUM(p.length * p.quantity), 0) AS total_minutes
-       FROM plays p
-       LEFT JOIN collection_entries ce ON ce.bgg_id = p.bgg_id
+       ${PLAY_FROM}
        WHERE ${where}`,
     )
     .get(...(values as (string | number)[])) as {
@@ -176,8 +294,7 @@ export function queryPlayStats(
   const playCountRows = db
     .prepare(
       `SELECT SUM(p.quantity) AS play_count
-       FROM plays p
-       LEFT JOIN collection_entries ce ON ce.bgg_id = p.bgg_id
+       ${PLAY_FROM}
        WHERE ${where}
          AND COALESCE(ce.subtype, 'boardgame') != 'boardgameexpansion'
        GROUP BY p.bgg_id
@@ -192,6 +309,114 @@ export function queryPlayStats(
     uniqueExpansions: row.unique_expansions,
     totalMinutes: row.total_minutes,
     hIndex: computeHIndex(playCountRows.map((r) => Number(r.play_count))),
+  };
+}
+
+export function queryPlayFacets(
+  db: Db,
+  params: QueryPlaysParams = {},
+): PlayFacets {
+  const { conditions, values } = buildPlayConditions(params);
+  const where = conditions.join(" AND ");
+  const bind = values as Array<string | number>;
+
+  const gameRows = db
+    .prepare(
+      `SELECT DISTINCT
+         g.designers,
+         g.artists,
+         g.publishers,
+         g.mechanics,
+         g.categories,
+         g.min_players,
+         g.max_players
+       ${PLAY_FROM}
+       WHERE ${where}`,
+    )
+    .all(...bind) as Array<{
+    designers: string | null;
+    artists: string | null;
+    publishers: string | null;
+    mechanics: string | null;
+    categories: string | null;
+    min_players: number | null;
+    max_players: number | null;
+  }>;
+
+  const designers = new Set<string>();
+  const artists = new Set<string>();
+  const publishers = new Set<string>();
+  const categories = new Set<string>();
+  const mechanics = new Set<string>();
+  let playersMin = 12;
+  let playersMax = 1;
+  let hasPlayerData = false;
+
+  for (const row of gameRows) {
+    addUniqueValues(designers, parseJsonArray(row.designers));
+    addUniqueValues(artists, parseJsonArray(row.artists));
+    addUniqueValues(publishers, parseJsonArray(row.publishers));
+    addUniqueValues(categories, parseJsonArray(row.categories));
+    addUniqueValues(mechanics, parseJsonArray(row.mechanics));
+    if (row.min_players != null) {
+      hasPlayerData = true;
+      playersMin = Math.min(playersMin, row.min_players);
+    }
+    if (row.max_players != null) {
+      hasPlayerData = true;
+      playersMax = Math.max(playersMax, row.max_players);
+    }
+  }
+
+  if (!hasPlayerData) {
+    playersMin = 1;
+    playersMax = 12;
+  } else if (playersMax < playersMin) {
+    playersMax = playersMin;
+  }
+  playersMax = Math.min(playersMax, PLAYERS_SLIDER_MAX);
+  playersMin = Math.min(playersMin, playersMax);
+
+  const winnerRows = db
+    .prepare(
+      `SELECT DISTINCT
+         COALESCE(NULLIF(TRIM(pp.name), ''), pp.username) AS winner
+       FROM play_players pp
+       JOIN plays p ON p.play_id = pp.play_id
+       LEFT JOIN games g ON g.bgg_id = p.bgg_id
+       ${SQL_JOIN_COLLECTION_FOR_PLAY}
+       WHERE ${where}
+         AND pp.win = 1
+         AND COALESCE(NULLIF(TRIM(pp.name), ''), pp.username) IS NOT NULL
+         AND TRIM(COALESCE(NULLIF(TRIM(pp.name), ''), pp.username)) != ''`,
+    )
+    .all(...bind) as Array<{ winner: string }>;
+
+  const locationRows = db
+    .prepare(
+      `SELECT DISTINCT TRIM(p.location) AS location
+       ${PLAY_FROM}
+       WHERE ${where}
+         AND TRIM(p.location) != ''`,
+    )
+    .all(...bind) as Array<{ location: string }>;
+
+  const winners = new Set<string>();
+  for (const row of winnerRows) addUniqueValues(winners, [decodeHtmlEntities(row.winner)]);
+  const locations = new Set<string>();
+  for (const row of locationRows) addUniqueValues(locations, [row.location]);
+
+  return {
+    designers: sortEs(designers),
+    artists: sortEs(artists),
+    publishers: sortEs(publishers),
+    categories: sortEs(categories),
+    mechanics: sortEs(mechanics),
+    languageDependence: [...BGG_LANGUAGE_DEPENDENCE_LEVELS],
+    playersMin,
+    playersMax,
+    winners: sortEs(winners),
+    locations: sortEs(locations),
   };
 }
 
@@ -285,7 +510,7 @@ export function queryGamesPlayedInPeriod(
          ) AS wins
        FROM plays p
        LEFT JOIN games g ON g.bgg_id = p.bgg_id
-       LEFT JOIN collection_entries ce ON ce.bgg_id = p.bgg_id
+       ${SQL_JOIN_COLLECTION_FOR_PLAY}
        WHERE ${conditions.join(" AND ")}
        GROUP BY p.bgg_id
        HAVING ${having.join(" AND ")}

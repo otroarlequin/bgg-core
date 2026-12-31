@@ -6,10 +6,12 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { sharedPasswordAuth } from "./auth.js";
+import { allowedCorsOrigins, securityHeaders } from "./http-security.js";
 import { summaryRoutes } from "./routes/summary.js";
 import { collectionRoutes } from "./routes/collection.js";
 import { playsRoutes } from "./routes/plays.js";
 import { activitiesRoutes } from "./routes/activities.js";
+import { insightsRoutes } from "./routes/insights.js";
 import { bggRoutes } from "./routes/bgg.js";
 import { mediaRoutes } from "./routes/media.js";
 import { syncRoutes } from "./routes/sync.js";
@@ -20,6 +22,13 @@ import { cronRoutes } from "./routes/cron.js";
 import { loadConfig } from "../config/index.js";
 import { getDb } from "./context.js";
 
+if (process.env.NODE_ENV === "production" && !process.env.APP_PASSWORD?.trim()) {
+  console.error(
+    "APP_PASSWORD es obligatorio cuando NODE_ENV=production. Sin él la API personal quedaría abierta. El proceso no arranca.",
+  );
+  process.exit(1);
+}
+
 const config = loadConfig();
 const webRoot = resolve(
   process.env.WEB_ROOT ?? join(config.projectRoot, "web", "dist"),
@@ -28,40 +37,29 @@ const serveWeb = existsSync(join(webRoot, "index.html"));
 
 const app = new Hono();
 
+app.use("*", securityHeaders());
 app.use("*", compress());
 app.use("*", sharedPasswordAuth());
+
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ message: "Error interno" }, 500);
+});
 
 app.use(
   "/api/*",
   cors({
-    origin: [
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
-      ...(process.env.CORS_ORIGIN ? [process.env.CORS_ORIGIN] : []),
-    ],
+    origin: allowedCorsOrigins(),
   }),
 );
 
 app.get("/api/health", (c) => {
   const ts = new Date().toISOString();
   try {
-    const db = getDb();
-    const collectionCount = (
-      db.prepare("SELECT COUNT(*) AS n FROM collection_entries").get() as {
-        n: number;
-      }
-    ).n;
-    const playsCount = (
-      db.prepare("SELECT COALESCE(SUM(quantity), 0) AS n FROM plays").get() as {
-        n: number;
-      }
-    ).n;
+    getDb();
     return c.json({
       ok: true,
       dbOk: true,
-      dbPath: config.dbPath,
-      collectionCount,
-      playsCount,
       ts,
     });
   } catch {
@@ -69,7 +67,6 @@ app.get("/api/health", (c) => {
       {
         ok: false,
         dbOk: false,
-        dbPath: config.dbPath,
         ts,
       },
       503,
@@ -81,6 +78,7 @@ app.route("/api/summary", summaryRoutes);
 app.route("/api/collection", collectionRoutes);
 app.route("/api/plays", playsRoutes);
 app.route("/api/activities", activitiesRoutes);
+app.route("/api/insights", insightsRoutes);
 app.route("/api/bgg", bggRoutes);
 app.route("/api/media", mediaRoutes);
 app.route("/api/sync", syncRoutes);

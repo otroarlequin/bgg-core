@@ -25,7 +25,10 @@ function runMigrations(db: DatabaseSync): void {
   ensureColumn(db, "games", "publishers", "TEXT");
   ensureColumn(db, "games", "language_dependence", "TEXT");
   ensureColumn(db, "games", "description", "TEXT");
+  ensureColumn(db, "collection_entries", "date_added", "TEXT");
   ensureColumn(db, "duel_sessions", "filters_json", "TEXT");
+  ensureColumn(db, "duel_sessions", "pending_a_bgg_id", "INTEGER");
+  ensureColumn(db, "duel_sessions", "pending_b_bgg_id", "INTEGER");
   db.exec(`
     CREATE TABLE IF NOT EXISTS purchase_reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

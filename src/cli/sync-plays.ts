@@ -7,7 +7,7 @@ import { getBooleanArg, parseArgs } from "./args.js";
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const full = getBooleanArg(args, "full");
+  const incremental = getBooleanArg(args, "incremental");
   const config = loadConfig();
   const db = createDatabase(config.dbPath);
   const { token, username, source } = requireEffectiveBggCredentials(db, config);
@@ -16,7 +16,7 @@ async function main(): Promise<void> {
 
   console.log(`Sincronizando partidas de ${username} (fuente: ${source})...`);
   const result = await syncPlays(storage, client, username, {
-    incremental: !full,
+    incremental,
   });
 
   console.log(

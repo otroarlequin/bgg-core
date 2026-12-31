@@ -1,5 +1,8 @@
 import type { Db } from "../storage/database.js";
-import { SQL_RESOLVED_GAME_NAME } from "../storage/sql-utils.js";
+import {
+  SQL_COLLECTION_CANONICAL_ROW,
+  SQL_RESOLVED_GAME_NAME,
+} from "../storage/sql-utils.js";
 import { queryPlayStats } from "./plays.js";
 import { decodeHtmlEntities } from "../utils/html-entities.js";
 import { SQL_VIRTUAL_LOCATION } from "../utils/play-location.js";
@@ -49,7 +52,8 @@ export function queryCollectionSummary(db: Db): CollectionSummary {
          SUM(preordered) AS preordered,
          SUM(want_to_play) AS want_to_play,
          AVG(CASE WHEN personal_rating IS NOT NULL THEN personal_rating END) AS avg_rating
-       FROM collection_entries`,
+       FROM collection_entries ce
+       WHERE ${SQL_COLLECTION_CANONICAL_ROW}`,
     )
     .get() as {
     total: number;
@@ -70,6 +74,7 @@ export function queryCollectionSummary(db: Db): CollectionSummary {
        FROM collection_entries ce
        LEFT JOIN games g ON g.bgg_id = ce.bgg_id
        WHERE ce.num_plays > 0
+         AND ${SQL_COLLECTION_CANONICAL_ROW}
        ORDER BY ce.num_plays DESC, name COLLATE NOCASE ASC
        LIMIT 5`,
     )

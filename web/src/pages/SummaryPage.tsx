@@ -1,50 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchSummary } from "../api/client";
 import type { CollectionPreset } from "../collectionPresets";
+import { PageHeader, SectionTitle } from "../components/PageHeader";
+import { StatCard } from "../components/StatCard";
 import { TopGamesList } from "../components/TopGamesList";
+import {
+  BoxIcon,
+  ClockIcon,
+  HashIcon,
+  HeartIcon,
+  HomeIcon,
+  LayersIcon,
+  PlayIcon,
+  RankIcon,
+  RepeatIcon,
+  StarIcon,
+} from "../components/icons";
 
 interface SummaryPageProps {
   onNavigateToCollection: (preset: CollectionPreset) => void;
-}
-
-function Metric({
-  label,
-  value,
-  hint,
-  onClick,
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
-  onClick?: () => void;
-}) {
-  const content = (
-    <>
-      <span className="text-xs text-muted">{label}</span>
-      <span className="mt-0.5 text-lg font-semibold tabular-nums tracking-tight text-ink">
-        {value}
-      </span>
-      {hint ? (
-        <span className="text-[11px] leading-snug text-muted-dim">{hint}</span>
-      ) : null}
-    </>
-  );
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex flex-col items-start rounded-lg px-2 py-1.5 text-left transition hover:bg-surface-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-      >
-        {content}
-      </button>
-    );
-  }
-
-  return (
-    <div className="flex flex-col items-start px-2 py-1.5">{content}</div>
-  );
 }
 
 export function SummaryPage({ onNavigateToCollection }: SummaryPageProps) {
@@ -73,63 +47,90 @@ export function SummaryPage({ onNavigateToCollection }: SummaryPageProps) {
 
   return (
     <div className="space-y-5">
+      <PageHeader
+        title="Resumen"
+        hint="Colección y partidas de un vistazo."
+        icon={<HomeIcon />}
+      />
+
       <section className="grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-surface-raised/60 px-3 py-3">
-          <h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted">
-            Colección
-          </h2>
-          <div className="grid grid-cols-3 gap-x-2 sm:grid-cols-6">
-            <Metric
+        <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
+          <SectionTitle title="Colección" icon={<BoxIcon />} />
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <StatCard
               label="Total"
               value={collection.total}
+              icon={<BoxIcon />}
               onClick={() => onNavigateToCollection("all")}
             />
-            <Metric
+            <StatCard
               label="Owned"
               value={collection.owned}
+              icon={<HomeIcon />}
               onClick={() => onNavigateToCollection("owned")}
             />
-            <Metric
+            <StatCard
               label="Wishlist"
               value={collection.wishlist}
+              icon={<HeartIcon />}
               onClick={() => onNavigateToCollection("wishlist")}
             />
-            <Metric
+            <StatCard
               label="Preordered"
               value={collection.preordered}
+              icon={<RepeatIcon />}
               onClick={() => onNavigateToCollection("preordered")}
             />
-            <Metric label="Want to play" value={collection.wantToPlay} />
-            <Metric label="Rating medio" value={rating} hint="Tus notas" />
+            <StatCard
+              label="Want to play"
+              value={collection.wantToPlay}
+              icon={<PlayIcon />}
+            />
+            <StatCard
+              label="Rating medio"
+              value={rating}
+              hint="Tus notas"
+              icon={<StarIcon />}
+            />
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface-raised/60 px-3 py-3">
-          <h2 className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-muted">
-            Partidas
-          </h2>
-          <div className="grid grid-cols-3 gap-x-2 sm:grid-cols-6">
-            <Metric label="Totales" value={plays.totalPlays} />
-            <Metric
+        <div className="rounded-xl border border-border bg-surface-raised/60 p-4">
+          <SectionTitle title="Partidas" icon={<PlayIcon />} />
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <StatCard
+              label="Totales"
+              value={plays.totalPlays}
+              icon={<PlayIcon />}
+            />
+            <StatCard
               label="Juegos"
               value={plays.uniqueBaseGames}
               hint="Sin expansiones"
+              icon={<BoxIcon />}
             />
-            <Metric label="Expansiones" value={plays.uniqueExpansions} />
-            <Metric
+            <StatCard
+              label="Expansiones"
+              value={plays.uniqueExpansions}
+              icon={<LayersIcon />}
+            />
+            <StatCard
               label="Horas"
               value={plays.totalHours.toFixed(0)}
               hint="Tiempo logueado"
+              icon={<ClockIcon />}
             />
-            <Metric
+            <StatCard
               label="H-index"
               value={plays.hIndex}
               hint="≥h bases con ≥h plays"
+              icon={<HashIcon />}
             />
-            <Metric
+            <StatCard
               label="Únicos"
               value={plays.uniqueGames}
               hint="Con expansiones"
+              icon={<RankIcon />}
             />
           </div>
         </div>
@@ -140,11 +141,13 @@ export function SummaryPage({ onNavigateToCollection }: SummaryPageProps) {
           title="Más jugados (presencial)"
           items={plays.topPlayedPhysical}
           valueLabel="partidas"
+          icon={<HomeIcon />}
         />
         <TopGamesList
           title="Más jugados (virtual)"
           items={plays.topPlayedVirtual}
           valueLabel="partidas"
+          icon={<PlayIcon />}
         />
       </section>
     </div>

@@ -5,11 +5,20 @@ import type { ShelfOfShameItem } from "../../api/types";
 import { BGG_LANGUAGE_DEPENDENCE_LEVELS } from "../../constants/language-dependence";
 import { bggGameUrl } from "../../components/BggLink";
 import { CollapsiblePanel } from "../../components/CollapsiblePanel";
+import { PageHeader } from "../../components/PageHeader";
+import { FilterIcon, ShelfIcon } from "../../components/icons";
 import {
   FilterNumberInput,
   FilterSelect,
   MultiFilterSelect,
 } from "../../components/FilterField";
+import {
+  FilterGrid,
+  FilterSection,
+  FilterStack,
+  FilterToggle,
+  FilterToggleRow,
+} from "../../components/FilterLayout";
 
 function filtersSummary(opts: {
   includeExpansions: boolean;
@@ -104,12 +113,11 @@ export function ShelfOfShameActivity() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-ink">Shelf of shame</h2>
-        <p className="mt-1 text-sm text-muted">
-          Owned sin partidas. Los más antiguos primero — toca jugarlos.
-        </p>
-      </div>
+      <PageHeader
+        title="Shelf of shame"
+        hint="Owned sin partidas. Los más antiguos primero — toca jugarlos."
+        icon={<ShelfIcon />}
+      />
 
       <CollapsiblePanel
         title="Filtros"
@@ -123,78 +131,60 @@ export function ShelfOfShameActivity() {
           languageDependence,
         })}
         className="rounded-xl border border-border bg-surface-raised/60"
+        icon={<FilterIcon />}
       >
-        <div className="space-y-4">
-          <label className="flex min-h-11 items-center gap-2 text-sm text-ink-soft md:min-h-0">
-            <input
-              type="checkbox"
-              checked={includeExpansions}
-              onChange={(e) => setIncludeExpansions(e.target.checked)}
-              className="h-4 w-4 accent-[var(--color-accent)]"
-            />
-            Incluir expansiones
-          </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">
-              <span className="mb-1 block text-muted">Jugadores (caja)</span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={options.playersMin || 1}
-                  max={Math.max(options.playersMax, 12)}
-                  value={players ?? ""}
-                  placeholder="Todos"
-                  onChange={(e) => {
-                    const raw = e.target.value.trim();
-                    if (!raw) {
-                      setPlayers(undefined);
-                      return;
-                    }
-                    const n = Number(raw);
-                    setPlayers(Number.isFinite(n) ? n : undefined);
-                  }}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2"
-                />
-                {players != null ? (
-                  <button
-                    type="button"
-                    onClick={() => setPlayers(undefined)}
-                    className="text-xs text-muted hover:text-ink"
-                  >
-                    Limpiar
-                  </button>
-                ) : null}
-              </div>
-            </label>
-            <FilterNumberInput
-              label="Peso máx."
-              value={maxWeight}
-              min={1}
-              onChange={setMaxWeight}
-            />
-            <FilterSelect
-              label="Dependencia del idioma"
-              options={options.languageDependence}
-              value={languageDependence}
-              placeholder="Todas"
-              onChange={setLanguageDependence}
-            />
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <MultiFilterSelect
-              label="Categorías"
-              options={options.categories}
-              values={categories}
-              onChange={setCategories}
-            />
-            <MultiFilterSelect
-              label="Mecánicas"
-              options={options.mechanics}
-              values={mechanics}
-              onChange={setMechanics}
-            />
-          </div>
-        </div>
+        <FilterStack>
+          <FilterSection title="Estado">
+            <FilterToggleRow>
+              <FilterToggle
+                checked={includeExpansions}
+                onChange={setIncludeExpansions}
+              >
+                Incluir expansiones
+              </FilterToggle>
+            </FilterToggleRow>
+          </FilterSection>
+          <FilterSection title="Juego">
+            <FilterGrid cols={3}>
+              <FilterNumberInput
+                label="Jugadores (caja)"
+                value={players}
+                min={options.playersMin || 1}
+                max={Math.max(options.playersMax, 12)}
+                onChange={setPlayers}
+              />
+              <FilterNumberInput
+                label="Peso máx."
+                value={maxWeight}
+                min={1}
+                onChange={setMaxWeight}
+              />
+              <FilterSelect
+                label="Dependencia del idioma"
+                options={options.languageDependence}
+                value={languageDependence}
+                placeholder="Todas"
+                onChange={setLanguageDependence}
+              />
+            </FilterGrid>
+          </FilterSection>
+          <FilterSection title="Taxonomía">
+            <FilterGrid cols={2}>
+              <MultiFilterSelect
+                label="Categorías"
+                options={options.categories}
+                values={categories}
+                onChange={setCategories}
+              />
+              <MultiFilterSelect
+                label="Mecánicas"
+                options={options.mechanics}
+                values={mechanics}
+                onChange={setMechanics}
+              />
+            </FilterGrid>
+          </FilterSection>
+        </FilterStack>
       </CollapsiblePanel>
 
       {error ? (
